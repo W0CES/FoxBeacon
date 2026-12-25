@@ -1,0 +1,49 @@
+# Fox Beacon beta acceptance checklist
+
+Baseline: 0.4.2 confirmed working by the owner on a BTECH UV-PRO. Preserve the installed working APK before trying subsequent builds. This checklist is for real-device validation rather than a claim that all scenarios have already been tested.
+
+## Test environment
+- Device / Android version:
+- Radio / firmware:
+- Test receiver or RF indicator:
+- Radio power / transmit timeout:
+- Starting phone / radio battery (%):
+- App version:
+
+Use appropriate power and a dummy load for bench work. Independently supervise the radio. If actual RF does not stop as expected, stop the test and use the radio's controls to unkey/power off. A software STOP is not a substitute for the radio's timeout.
+
+## Basic checks
+- [ ] Fresh install: blank callsign, generic announcement hint, no automatic TX.
+- [ ] Bluetooth permission allowed/denied; paired UV-PRO discovered; connect/disconnect/reconnect.
+- [ ] Save settings, close and relaunch: all values retained, but hunt is not armed.
+- [ ] Try empty, decimal, negative, and out-of-range values for each timing field. Clear error, no TX, no invalid save.
+- [ ] Preview all nine tone selections: no PTT; clear phone audio.
+- [ ] One-cycle test for Voice, CW, and Voice + CW. Complete callsign audible at end; no clipped announcement. Too-long ID refuses to transmit.
+
+## Timing and stop checks
+- [ ] At 15 s TX / 15 s standby, observe 10 physical RF cycles; independently measure key-up, unkey and next key-up. Note actual durations and variation.
+- [ ] Repeat at 30/30. Verify UI standby begins after radio unkeys, not audio-buffer completion.
+- [ ] Delayed start, scheduled shutdown, and 0 = continuous. Check STOP during delayed start, RF TX and standby.
+- [ ] With screen-off mode enabled, lock phone for at least 10 cycles; notification shows status. Tap notification STOP during transmission and standby. Confirm unkey and no further cycles.
+- [ ] With screen-off mode disabled, lock the screen: no subsequent cycles.
+- [ ] Bluetooth loss / radio power-off, remove app from recents, revoke notifications; no automatic restart. Reconnect manually after emergency disconnect.
+
+## Supervised reliability and battery log
+Run a supervised bench session of 30–60 minutes and record actual phone and radio battery indication at 0, 15, 30, 45 and 60 minutes. Compare screen-on and screen-off sessions under the same hardware and timing settings. Record temperature, any missed cycles, audio interruptions, stop behavior and battery settings. Do not leave the radio unattended during this beta test.
+
+| Minutes | Phone battery | Radio battery | Completed cycles | Notes |
+|---:|---:|---:|---:|---|
+| 0 | | | | |
+| 15 | | | | |
+| 30 | | | | |
+| 45 | | | | |
+| 60 | | | | |
+
+## Beta handoff
+- [ ] Final approved launcher icon and mascot integrated; no upstream HTCommander launcher branding visible.
+- [ ] About page clearly identifies Fox Beacon version, usage and the HTCommander Apache-2.0 transport attribution.
+- [ ] Exact APK builds successfully and opens on at least two Android phone models; test reports recorded.
+- [ ] Review unused permissions/dependencies and license notices before public release. Confirm privacy disclosures and Google Play requirements separately at release-candidate stage.
+- [ ] No crashes, unintended RF cycles, or incomplete station ID in acceptance tests.
+
+The app remains an experimental Bluetooth-controller implementation. Android may end a process, and the background service is bound to the existing Flutter engine; do not claim guaranteed unattended operation or universal radio compatibility.

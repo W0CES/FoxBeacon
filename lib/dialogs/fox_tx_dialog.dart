@@ -1,0 +1,1139 @@
+/* FoxTX bench prototype; uses the Apache-2.0 HTCommander audio transport. */
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../widgets/fox_hunt_screen.dart';
+import '../radio/fox_waveform.dart';
+import '../radio/fox_voice_profiles.dart';
+import '../radio/fox_timing_input.dart';
+import '../radio/fox_cycle_confirmation.dart';
+import '../services/bluetooth_service.dart';
+import '../services/data_broker_client.dart';
+import '../services/tts_service.dart';
+
+enum _FoxIdMode { voice, cw, both }
+
+class FoxTxDialog extends StatefulWidget {
+  const FoxTxDialog({
+    super.key,
+    required this.deviceId,
+    required this.ready,
+    this.standalone = false,
+  });
+  final int deviceId;
+  final bool standalone;
+
+  /// Re-checks selected physical radio, connectivity, audio and transmit locks.
+  final bool Function() ready;
+  @override
+  State<FoxTxDialog> createState() => _FoxTxDialogState();
+}
+
+class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
+  static const _hunt = MethodChannel('org.foxbeacon.app/hunt');
+  final _previewPlayer = AudioPlayer();
+  bool _screenOff = true, _backgroundActive = false, _starting = false;
+  bool _heartbeatBusy = false, _submitting = false, _previewing = false;
+  DateTime? _lastHeartbeat;
+  StreamSubscription<void>? _previewDone;
+  final _broker = DataBrokerClient();
+  final _call = TextEditingController();
+  final _tx = TextEditingController(text: '30');
+  final _rx = TextEditingController(text: '30');
+  final _delay = TextEditingController(text: '0');
+  final _duration = TextEditingController(text: '0');
+  DateTime? _started, _ends, _txEnd;
+  bool _loading = true;
+  final _message = TextEditingController();
+  _FoxIdMode _idMode = _FoxIdMode.voice;
+  Uint8List? _voicePcm;
+  String _selectedVoice = '';
+
+  List<FoxVoiceChoice> _installedVoices = const [];
+  bool _voicesLoading = false, _voicesLoaded = false;
+  int _previewGeneration = 0;
+  double _speechRate = 0.5;
+  double _speechPitch = 1.0;
+  int _generation = 0;
+  bool _synthesizing = false;
+  FoxSound _sound = FoxSound.hiLo;
+  int _wpm = 15;
+  bool _armed = false, _running = false, _pending = false;
+  FoxCycleConfirmation? _cycle;
+  DateTime? _lastRadioPoll;
+  bool _single = false;
+  int _count = 0;
+  String _status = 'Ready — bench test only';
+  DateTime? _next;
+  Timer? _ticker;
+  int _txSeconds = 30, _rxSeconds = 30;
+  DateTime? _watchdog;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+    _hunt.setMethodCallHandler((call) async {
+      if (call.method == 'stopRequested' && mounted) {
+        _stop(call.arguments as String? ?? 'Stopped from notification');
+      }
+    });
+    _previewDone = _previewPlayer.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _previewing = false);
+    });
+    _broker.subscribe(
+      deviceId: widget.deviceId,
+      name: 'VoiceTransmitStateChanged',
+      callback: _txState,
+    );
+    _broker.subscribe(
+      deviceId: widget.deviceId,
+      name: 'HtStatus',
+      callback: _radioTxStatus,
+    );
+    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      _call.text = p.getString('fox.call') ?? _call.text;
+      _tx.text = p.getString('fox.tx') ?? '30';
+      _rx.text = p.getString('fox.rx') ?? '30';
+      _delay.text = p.getString('fox.delay') ?? '0';
+      _duration.text = p.getString('fox.duration') ?? '0';
+      _screenOff = p.getBool('fox.screenOff') ?? true;
+      _message.text = p.getString('fox.message') ?? _message.text;
+      _sound = FoxSound.values.firstWhere(
+        (e) => e.name == p.getString('fox.sound'),
+        orElse: () => FoxSound.hiLo,
+      );
+      _idMode = _FoxIdMode.values.firstWhere(
+        (e) => e.name == p.getString('fox.id'),
+        orElse: () => _FoxIdMode.voice,
+      );
+      _selectedVoice = FoxVoiceChoice.migrateSelection(
+        selected: p.getString('fox.selectedVoice'),
+        oldProfile: p.getString('fox.voiceProfile'),
+        oldMale: p.getString('fox.maleVoice'),
+        oldFemale: p.getString('fox.femaleVoice'),
+      );
+      unawaited(_refreshVoices());
+      _speechRate = (p.getDouble('fox.rate') ?? 0.5).clamp(0.3, 0.7).toDouble();
+      _speechPitch = (p.getDouble('fox.pitch') ?? 1.0)
+          .clamp(0.7, 1.3)
+          .toDouble();
+      _wpm = (p.getInt('fox.wpm') ?? 15).clamp(10, 20).toInt();
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  FoxTimingInput? _readTiming() {
+    try {
+      return FoxTimingInput.parse(
+        tx: _tx.text,
+        rx: _rx.text,
+        delay: _delay.text,
+        minutes: _duration.text,
+      );
+    } on FoxTimingInputException catch (e) {
+      if (mounted) setState(() => _status = e.message);
+      return null;
+    }
+  }
+
+  Future<void> _save({bool notify = false}) async {
+    if (_readTiming() == null) return;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('fox.call', _call.text);
+    await p.setString('fox.tx', _tx.text);
+    await p.setString('fox.rx', _rx.text);
+    await p.setString('fox.delay', _delay.text);
+    await p.setString('fox.duration', _duration.text);
+    await p.setBool('fox.screenOff', _screenOff);
+    await p.setString('fox.message', _message.text);
+    await p.setString('fox.sound', _sound.name);
+    await p.setString('fox.id', _idMode.name);
+    await p.setString('fox.selectedVoice', _selectedVoice);
+    await p.setDouble('fox.rate', _speechRate);
+    await p.setDouble('fox.pitch', _speechPitch);
+    await p.setInt('fox.wpm', _wpm);
+    if (notify && mounted) {
+      setState(() => _status = 'Settings saved');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Settings saved')));
+    }
+  }
+
+  // Keep running only when the native connected-device service is confirmed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_running &&
+        (state == AppLifecycleState.detached ||
+            (!_backgroundActive && state != AppLifecycleState.resumed))) {
+      _stop('Stopped - app lost foreground');
+    }
+    if (state != AppLifecycleState.resumed && _previewing) {
+      unawaited(_stopPreview());
+    }
+  }
+
+  Future<void> _refreshVoices() async {
+    if (_voicesLoading) return;
+    setState(() => _voicesLoading = true);
+    try {
+      final voices = await TtsService.instance.getVoices();
+      if (!mounted) return;
+      setState(() {
+        _installedVoices = FoxVoiceChoice.fromInstalled(voices);
+        _voicesLoaded = true;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _installedVoices = const [];
+          _voicesLoaded = true;
+        });
+    } finally {
+      if (mounted) setState(() => _voicesLoading = false);
+    }
+  }
+
+  String? _voiceForSynthesis() {
+    if (_selectedVoice.isEmpty) return null;
+    if (!_installedVoices.any((v) => v.key == _selectedVoice)) {
+      throw StateError(
+        'The saved voice is not available. Choose another installed voice or System default.',
+      );
+    }
+    return _selectedVoice;
+  }
+
+  Future<void> _previewVoice() async {
+    if (_running || _starting || _synthesizing || _voicesLoading) return;
+    if (_previewing) {
+      await _stopPreview();
+      return;
+    }
+    final generation = ++_previewGeneration;
+    setState(() {
+      _previewing = true;
+      _synthesizing = true;
+    });
+    try {
+      final voice = _voiceForSynthesis();
+      final message = _call.text.trim().isEmpty
+          ? 'This is Fox Beacon. Amateur radio transmitter hunt.'
+          : _voiceText();
+      final pcm = await TtsService.instance.synthesizeToPcm(
+        message,
+        voiceJson: voice,
+        rate: _speechRate,
+        pitch: _speechPitch,
+      );
+      if (!mounted || generation != _previewGeneration || _running || _starting)
+        return;
+      if (pcm == null || pcm.isEmpty)
+        throw StateError(
+          'Voice preview failed. Check Android text-to-speech settings.',
+        );
+      await _previewPlayer.play(
+        BytesSource(FoxVoiceChoice.previewWav(pcm)),
+        volume: 0.8,
+      );
+    } catch (e) {
+      if (mounted && generation == _previewGeneration)
+        setState(() {
+          _previewing = false;
+          _status = e is StateError
+              ? e.message.toString()
+              : 'Voice preview failed: $e';
+        });
+    } finally {
+      if (mounted) setState(() => _synthesizing = false);
+    }
+  }
+
+  Future<void> _stopPreview() async {
+    _previewGeneration++;
+    await _previewPlayer.stop();
+    if (mounted) setState(() => _previewing = false);
+  }
+
+  Future<void> _preview() async {
+    if (_running || _starting || _synthesizing) return;
+    if (_previewing) {
+      await _stopPreview();
+      return;
+    }
+    setState(() => _previewing = true);
+    try {
+      await _previewPlayer.play(
+        BytesSource(FoxWaveform.previewWav(_sound)),
+        volume: 0.65,
+      );
+    } catch (e) {
+      if (mounted)
+        setState(() {
+          _previewing = false;
+          _status = 'Audio preview failed: $e';
+        });
+    }
+  }
+
+  String _notificationStatus() {
+    final deadline = _txEnd ?? _next;
+    final remaining = deadline == null
+        ? null
+        : (deadline.difference(DateTime.now()).inMilliseconds / 1000)
+              .ceil()
+              .clamp(0, 600);
+    return '${_call.text.toUpperCase()} | $_status${remaining == null ? '' : ' - ${remaining}s'} | Cycles: $_count';
+  }
+
+  Future<bool> _checkService() async {
+    if (!_backgroundActive) return false;
+    try {
+      return await _hunt
+              .invokeMethod<bool>('heartbeat', _notificationStatus())
+              .timeout(const Duration(seconds: 3)) ==
+          true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _heartbeat() async {
+    if (!_backgroundActive || _heartbeatBusy) return;
+    _heartbeatBusy = true;
+    final generation = _generation;
+    try {
+      final alive = await _checkService();
+      if (!alive && mounted && _running && generation == _generation) {
+        _stop('Stopped - background service unavailable');
+      }
+    } finally {
+      _heartbeatBusy = false;
+    }
+  }
+
+  Future<void> _endService() async {
+    try {
+      await _hunt.invokeMethod<void>('stop');
+    } catch (_) {
+      /* watchdog is the fallback */
+    }
+  }
+
+  void _requestRadioStatus() {
+    _lastRadioPoll = DateTime.now();
+    BluetoothService().radioInstance(widget.deviceId)?.requestFoxHtStatus();
+  }
+
+  void _txState(int id, String name, Object? data) {
+    if (!_running || !_pending || !mounted) return;
+    if (data is Map && data['isDataFrame'] == true) return;
+    final active = data is bool
+        ? data
+        : data is Map && data['transmitting'] == true;
+    final cycle = _cycle;
+    if (cycle == null) return;
+    cycle.engineState(active);
+    if (active && !cycle.radioKeyed) {
+      setState(() => _status = 'Sending audio');
+    } else if (cycle.engineFinished) {
+      setState(() {
+        _txEnd = null;
+        _status = 'Waiting for radio to unkey';
+      });
+      _requestRadioStatus();
+    }
+  }
+
+  void _radioTxStatus(int id, String name, Object? data) {
+    if (!_running ||
+        !_pending ||
+        !mounted ||
+        data is! Map ||
+        data['isInTx'] is! bool)
+      return;
+    final cycle = _cycle;
+    if (cycle == null) return;
+    final active = data['isInTx'] == true;
+    cycle.radioState(active);
+    if (active) {
+      setState(() {
+        if (!cycle.engineFinished) {
+          _txEnd ??= DateTime.now().add(Duration(seconds: _txSeconds));
+          _status = 'Transmitting';
+        } else {
+          _status = 'Waiting for radio to unkey';
+        }
+      });
+    }
+    if (!cycle.complete) return;
+    _pending = false;
+    _cycle = null;
+    _watchdog = null;
+    _txEnd = null;
+    _count++;
+    if (_single) {
+      _stop('Test complete');
+    } else {
+      setState(() {
+        // This timestamp is from radio status, not the buffered PCM sender.
+        _next = DateTime.now().add(Duration(seconds: _rxSeconds));
+        _status = 'Standby';
+      });
+    }
+  }
+
+  void _tick() {
+    if (!mounted || !_running) return;
+    // During our own transmission the normal UI readiness guard may report
+    // "transmitting", so the caller excludes its own TX indicator.
+    if (!widget.ready()) {
+      _stop('Stopped — radio unavailable or locked');
+      return;
+    }
+    final now = DateTime.now();
+    if (_backgroundActive &&
+        (_lastHeartbeat == null ||
+            now.difference(_lastHeartbeat!) >= const Duration(seconds: 1))) {
+      _lastHeartbeat = now;
+      unawaited(_heartbeat());
+    }
+    if (_ends != null && !now.isBefore(_ends!)) {
+      _stop("Scheduled shutdown");
+      return;
+    }
+    if (_pending &&
+        (_lastRadioPoll == null ||
+            now.difference(_lastRadioPoll!) >= const Duration(seconds: 1))) {
+      _requestRadioStatus();
+    }
+    if (_pending && _watchdog != null && now.isAfter(_watchdog!)) {
+      _stop('Stopped — audio engine timeout');
+      return;
+    }
+    if (!_pending && _next != null && !now.isBefore(_next!)) {
+      unawaited(_send());
+    } else {
+      setState(() {});
+    }
+  }
+
+  String _voiceText() {
+    const digits = [
+      'zero',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+    ];
+    final call = _call.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9]{3,7}$').hasMatch(call) ||
+        !RegExp(r'[0-9]').hasMatch(call)) {
+      throw ArgumentError(
+        'Enter a valid station callsign (letters and digits).',
+      );
+    }
+    final spoken = call
+        .split('')
+        .map((c) => int.tryParse(c) == null ? c : digits[int.parse(c)])
+        .join(' ');
+    return 'This is $spoken. ${_message.text.trim()}';
+  }
+
+  Future<void> _start(bool once) async {
+    if (_loading ||
+        !_armed ||
+        !widget.ready() ||
+        _synthesizing ||
+        _starting ||
+        _running ||
+        (_voicesLoading && _idMode != _FoxIdMode.cw))
+      return;
+    final timing = _readTiming();
+    if (timing == null) return;
+    final generation = ++_generation;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _starting = true;
+      _single = once;
+      _count = 0;
+      _started = null;
+      _status = 'Preparing';
+    });
+    try {
+      final spokenMessage = _voiceText();
+      final voiceJson = _idMode == _FoxIdMode.cw ? null : _voiceForSynthesis();
+      final tx = timing.tx;
+      final rx = timing.rx;
+      final delay = timing.delay;
+      final minutes = timing.minutes;
+      await _stopPreview();
+      if (!mounted || generation != _generation || !widget.ready()) return;
+      if (_screenOff) {
+        // Notification permission is requested before the hunt is armed/running.
+        final permission = await Permission.notification.request();
+        if (!mounted || generation != _generation) return;
+        if (!permission.isGranted) {
+          throw StateError(
+            'Allow notifications for screen-off hunts, or turn off screen-off operation.',
+          );
+        }
+        if (!widget.ready()) throw StateError('Radio unavailable');
+        final started = await _hunt
+            .invokeMethod<bool>('start')
+            .timeout(const Duration(seconds: 10));
+        if (!mounted || generation != _generation) {
+          await _endService();
+          return;
+        }
+        if (started != true)
+          throw StateError('Unable to start background hunt service');
+        _backgroundActive = true;
+        _lastHeartbeat = null;
+      }
+      if (!mounted || generation != _generation || !widget.ready()) {
+        _stop('Radio unavailable');
+        return;
+      }
+      _txSeconds = tx;
+      _rxSeconds = rx;
+      _voicePcm = null;
+      _started = null;
+      setState(() {
+        _running = true;
+        _single = once;
+        _count = 0;
+        _next = null;
+        _status = _idMode == _FoxIdMode.cw
+            ? 'Preparing'
+            : 'Generating voice ID';
+      });
+      if (_idMode != _FoxIdMode.cw) {
+        final message = spokenMessage;
+        if (_message.text.length > 240)
+          throw ArgumentError('Announcement must be 240 characters or less.');
+        _synthesizing = true;
+        Uint8List? pcm;
+        try {
+          pcm = await TtsService.instance.synthesizeToPcm(
+            message,
+            voiceJson: voiceJson,
+            rate: _speechRate,
+            pitch: _speechPitch,
+          );
+        } finally {
+          _synthesizing = false;
+          if (mounted) setState(() {});
+        }
+        if (!mounted || !_running || generation != _generation) return;
+        if (pcm == null || pcm.isEmpty)
+          throw StateError(
+            'Voice generation failed. Check Android text-to-speech settings or select CW.',
+          );
+        _voicePcm = pcm;
+      }
+      if (!mounted || !_running || generation != _generation) return;
+      if (!widget.ready()) {
+        _stop('Stopped - radio unavailable');
+        return;
+      }
+      await _save();
+      if (!mounted || !_running || generation != _generation) return;
+      if (!widget.ready()) {
+        _stop("Radio unavailable");
+        return;
+      }
+      // Validate the waveform before scheduling anything.
+      FoxWaveform.generate(
+        callsign: _call.text,
+        seconds: tx,
+        sound: _sound,
+        wpm: _wpm,
+        voicePcm: _voicePcm,
+        includeCw: _idMode != _FoxIdMode.voice,
+      );
+      setState(() {
+        _running = true;
+        _single = once;
+        _count = 0;
+        _next = DateTime.now().add(Duration(seconds: once ? 0 : delay));
+        _started = _next;
+        _ends = once || minutes == 0
+            ? null
+            : _next!.add(Duration(minutes: minutes));
+        _status = once || delay == 0 ? 'Preparing' : 'Delayed start';
+      });
+    } catch (e) {
+      if (mounted && generation == _generation) {
+        final message = e is StateError
+            ? e.message.toString()
+            : e is ArgumentError
+            ? e.message.toString()
+            : '$e';
+        _stop(message);
+      }
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  Future<void> _send() async {
+    if (!_running || !widget.ready() || _pending || _submitting) return;
+    final generation = _generation;
+    if (_backgroundActive) {
+      _submitting = true;
+      final alive = await _checkService();
+      _submitting = false;
+      if (!mounted || !_running || generation != _generation) return;
+      if (!alive || !widget.ready()) {
+        _stop('Stopped - background service unavailable');
+        return;
+      }
+    }
+    // Leave time for the complete station ID and transport overhead.
+    if (_ends != null &&
+        DateTime.now()
+            .add(Duration(seconds: _txSeconds + 25))
+            .isAfter(_ends!)) {
+      _stop('Scheduled shutdown - no time for another full transmission');
+      return;
+    }
+    try {
+      final radioState = BluetoothService()
+          .radioInstance(widget.deviceId)
+          ?.htStatus;
+      if (radioState == null || radioState.isInTx) {
+        _stop('Stopped - radio TX state unavailable or already transmitting');
+        return;
+      }
+      final pcm = FoxWaveform.generate(
+        callsign: _call.text,
+        seconds: _txSeconds,
+        sound: _sound,
+        wpm: _wpm,
+        voicePcm: _voicePcm,
+        includeCw: _idMode != _FoxIdMode.voice,
+      );
+      setState(() {
+        _pending = true;
+        _cycle = FoxCycleConfirmation();
+        _lastRadioPoll = null;
+        _next = null;
+        _status = 'Preparing audio';
+        _watchdog = DateTime.now().add(Duration(seconds: _txSeconds + 25));
+      });
+      _broker.dispatch(
+        deviceId: widget.deviceId,
+        name: 'TransmitVoicePCM',
+        data: {'data': pcm, 'playLocally': false, 'isBulkData': true},
+        store: false,
+      );
+    } catch (e) {
+      _stop('Stopped — $e');
+    }
+  }
+
+  void _stop(String reason, {bool refresh = true}) {
+    _generation++;
+    final cancel = _pending;
+    final endService = _backgroundActive || _starting;
+    _backgroundActive = false;
+    _running = false;
+    _pending = false;
+    _cycle = null;
+    _lastRadioPoll = null;
+    _next = null;
+    _watchdog = null;
+    _txEnd = null;
+    _ends = null;
+    _voicePcm = null;
+    _armed = false;
+    _status = reason;
+    if (cancel) {
+      _broker.dispatch(
+        deviceId: widget.deviceId,
+        name: 'CancelVoiceTransmit',
+        data: true,
+        store: false,
+      );
+    }
+    if (endService) unawaited(_endService());
+    if (refresh && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _stop('Closed', refresh: false);
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
+    _previewGeneration++;
+    _hunt.setMethodCallHandler(null);
+    unawaited(_previewDone?.cancel() ?? Future<void>.value());
+    unawaited(_previewPlayer.dispose());
+    _broker.dispose();
+    for (final c in [_call, _tx, _rx, _delay, _duration, _message]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    bool numeric = true,
+  }) => TextField(
+    enabled: !_running && !_starting,
+    controller: controller,
+    keyboardType: numeric ? TextInputType.number : TextInputType.text,
+    textCapitalization: TextCapitalization.characters,
+    decoration: InputDecoration(
+      labelText: label,
+      border: const OutlineInputBorder(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_running || (_starting && _armed)) {
+      return PopScope(
+        canPop: false,
+        child: FoxHuntScreen(
+          callsign: _call.text.trim().toUpperCase(),
+          status: _status,
+          isTest: _single,
+          radioKeyed: _cycle?.radioKeyed == true && _pending,
+          count: _count,
+          now: DateTime.now(),
+          started: _started,
+          shutdown: _ends,
+          phaseDeadline: _txEnd ?? _next,
+          phaseLabel: _txEnd != null
+              ? 'TX timer (planned)'
+              : _status == 'Delayed start'
+              ? 'Starts in'
+              : _status == 'Standby'
+              ? 'Next transmission in'
+              : 'Starts in',
+          onStop: () => _stop('Stopped by operator'),
+        ),
+      );
+    }
+    final content = SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    Text(
+                      _status,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text('Completed cycles: '),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: _field('Callsign', _call, numeric: false),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: DropdownButtonFormField<FoxSound>(
+                    initialValue: _sound,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Sound pattern',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: FoxSound.values
+                        .map(
+                          (s) => DropdownMenuItem(
+                            value: s,
+                            child: Text(
+                              s.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    selectedItemBuilder: (context) => FoxSound.values
+                        .map(
+                          (s) => Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              s == FoxSound.random ? 'Random / TX' : s.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _running || _starting
+                        ? null
+                        : (s) => setState(() => _sound = s!),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _running || _starting ? null : _preview,
+              icon: Icon(_previewing ? Icons.stop : Icons.volume_up),
+              label: Text(
+                _previewing ? 'Stop preview' : 'Preview siren (no TX)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: _field('TX seconds', _tx)),
+                const SizedBox(width: 10),
+                Expanded(child: _field('Standby seconds', _rx)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _field('Start delay (s)', _delay)),
+                const SizedBox(width: 10),
+                Expanded(child: _field('Shutdown (min)', _duration)),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Whole minutes; 0 = continuous',
+                textAlign: TextAlign.end,
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<_FoxIdMode>(
+              initialValue: _idMode,
+              decoration: const InputDecoration(
+                labelText: 'Station ID',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: _FoxIdMode.voice, child: Text('Voice')),
+                DropdownMenuItem(value: _FoxIdMode.cw, child: Text('CW')),
+                DropdownMenuItem(
+                  value: _FoxIdMode.both,
+                  child: Text('Voice + CW'),
+                ),
+              ],
+              onChanged: _running || _starting || _synthesizing
+                  ? null
+                  : (mode) => setState(() => _idMode = mode!),
+            ),
+            if (_idMode != _FoxIdMode.cw) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _message,
+                enabled: !_running && !_starting && !_synthesizing,
+                maxLength: 240,
+                minLines: 2,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Optional voice announcement',
+                  hintText:
+                      'Example: Amateur radio transmitter hunt. Good luck!',
+                  helperText: 'Callsign added automatically. Blank = ID only.',
+                  helperMaxLines: 2,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        'voice:$_selectedVoice:${_installedVoices.length}:$_voicesLoading',
+                      ),
+                      initialValue: _selectedVoice,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Voice',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('System default'),
+                        ),
+                        if (_selectedVoice.isNotEmpty &&
+                            !_installedVoices.any(
+                              (v) => v.key == _selectedVoice,
+                            ))
+                          DropdownMenuItem(
+                            value: _selectedVoice,
+                            enabled: false,
+                            child: Text(
+                              _voicesLoading
+                                  ? 'Loading saved voice...'
+                                  : 'Saved voice unavailable',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ..._installedVoices.map(
+                          (v) => DropdownMenuItem(
+                            value: v.key,
+                            child: Text(
+                              v.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged:
+                          _running ||
+                              _starting ||
+                              _synthesizing ||
+                              _previewing ||
+                              _voicesLoading
+                          ? null
+                          : (v) {
+                              if (v != null) setState(() => _selectedVoice = v);
+                            },
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh installed voices',
+                    onPressed:
+                        _running ||
+                            _starting ||
+                            _synthesizing ||
+                            _previewing ||
+                            _voicesLoading
+                        ? null
+                        : _refreshVoices,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              if (_voicesLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 3),
+                  child: LinearProgressIndicator(),
+                ),
+              if (_voicesLoaded && _installedVoices.isEmpty)
+                const Text(
+                  'No offline voices found. Download a voice in Android text-to-speech settings.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed:
+                    _running || _starting || _synthesizing || _voicesLoading
+                    ? null
+                    : _previewVoice,
+                icon: Icon(_previewing ? Icons.stop : Icons.record_voice_over),
+                label: Text(
+                  _previewing ? 'Stop preview' : 'Preview voice (no TX)',
+                ),
+              ),
+              Row(
+                children: [
+                  const Text('Speech rate'),
+                  Expanded(
+                    child: Slider(
+                      value: _speechRate,
+                      min: 0.3,
+                      max: 0.7,
+                      divisions: 8,
+                      onChanged: _running || _starting
+                          ? null
+                          : (v) => setState(() => _speechRate = v),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  const Text('Voice pitch'),
+                  Expanded(
+                    child: Slider(
+                      value: _speechPitch,
+                      min: 0.7,
+                      max: 1.3,
+                      divisions: 6,
+                      onChanged: _running || _starting
+                          ? null
+                          : (v) => setState(() => _speechPitch = v),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_idMode != _FoxIdMode.voice)
+              Row(
+                children: [
+                  Text('CW ID: $_wpm WPM'),
+                  Expanded(
+                    child: Slider(
+                      value: _wpm.toDouble(),
+                      min: 10,
+                      max: 20,
+                      divisions: 10,
+                      onChanged: _running || _starting
+                          ? null
+                          : (v) => setState(() => _wpm = v.round()),
+                    ),
+                  ),
+                ],
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Continue with screen off'),
+              subtitle: const Text('Requires an active hunt notification.'),
+              value: _screenOff,
+              onChanged: _running || _starting
+                  ? null
+                  : (v) => setState(() => _screenOff = v),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: _armed
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: _armed
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outline,
+                          width: 2,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: CheckboxListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        checkboxScaleFactor: 1.6,
+                        title: const Text(
+                          'Radio setup confirmed - ready to transmit',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        value: _armed,
+                        onChanged: _running || _starting
+                            ? null
+                            : (v) => setState(() => _armed = v ?? false),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final actions = <Widget>[
+      TextButton(
+        onPressed: _running || _starting ? null : () => _save(notify: true),
+        child: const Text('Save'),
+      ),
+      OutlinedButton(
+        onPressed:
+            !_starting &&
+                _armed &&
+                widget.ready() &&
+                !_synthesizing &&
+                !_previewing &&
+                (!_voicesLoading || _idMode == _FoxIdMode.cw)
+            ? () => _start(true)
+            : null,
+        child: const Text('Test'),
+      ),
+      FilledButton(
+        onPressed:
+            !_starting &&
+                _armed &&
+                widget.ready() &&
+                !_synthesizing &&
+                !_previewing &&
+                (!_voicesLoading || _idMode == _FoxIdMode.cw)
+            ? () => _start(false)
+            : null,
+        child: const Text('Start'),
+      ),
+    ];
+    return PopScope(
+      canPop: !_running && !_starting,
+      child: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: content,
+            ),
+          ),
+          Material(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: actions,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
