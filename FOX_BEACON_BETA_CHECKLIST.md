@@ -113,3 +113,10 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Layout survives a completed hunt, reconnect and relaunch, and is independent in Demo Mode.
 - [ ] Invalid timer input or DTMF code opens the proper section and shows an error; invalid callsign does so when attempting a hunt.
 - [ ] Collapsing a preview section stops local preview playback. Save/Test/Start remain visible, and radio authorization is still required.
+
+## Radio confirmation and saved layout (0.8.8)
+
+- [ ] Collapse all groups; the separate radio confirmation remains accessible above the launch buttons on a normal portrait phone. Test, Start and remote arm are disabled until checked.
+- [ ] Enable DTMF and collapse Hunt setup; remote arm remains accessible outside the section.
+- [ ] Reopen the app or reconnect without pressing Save after changing the collapsed layout; verify the exact mix of sections is restored, independently of Demo Mode.
+- [ ] Verify confirmation is unchecked after stopping or reconnecting; never restored from saved settings. Check that small screens / keyboard-open layouts remain scrollable.

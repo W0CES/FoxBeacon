@@ -1,16 +1,16 @@
 # Fox Beacon — alpha tester guide
 
-**Version 0.8.7 (build 33)** · Project creator: John Bowerman (W0CES)
+**Version 0.8.8 (build 34)** · Project creator: John Bowerman (W0CES)
 
 Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. Other radios are not yet supported for automatic beacon transmission; their development tools are on a separate Experimental tools page.
 
 ## Getting started
 
-1. Install the versioned `FoxBeacon-0.8.7+33-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
+1. Install the versioned `FoxBeacon-0.8.8+34-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
 2. Read and acknowledge the license and responsible-use notice when opening Fox Beacon for the first time. No license is required for Demo Mode with no RF transmission. For Bluetooth operation, pair the radio in Android Bluetooth settings and select **Find paired radios**.
 3. Enter your station callsign, choose a sound and ID mode, and set the TX and standby timers. Optionally configure the message and voice. Save preserves settings on that phone.
 4. On the radio, select the test frequency, TX power and a suitable transmit timeout. Use a dummy load for bench testing and independently monitor the transmitter. Consider disabling automatic APRS position reports for a hunt.
-5. Confirm radio setup and operating authorization, then use **Test** for one cycle or **Start** for a hunt. STOP must end the hunt. If you enable DTMF, the **Arm and wait for remote start** button is below the radio setup confirmation.
+5. Confirm radio setup and operating authorization in the separate, non-collapsible box above the launch controls, then use **Test** for one cycle or **Start** for a hunt. STOP must end the hunt. If you enable DTMF, the **Arm and wait for remote start** button is below the radio setup confirmation.
 
 ## What to test
 
@@ -29,7 +29,7 @@ On the startup screen, choose **Demo Mode (no radio required)**. Disconnect radi
 - Pair/connect/reconnect, transmitter keying and audible tones.
 - Voice ID, CW ID, both, message, volume and previews without TX.
 - TX/standby timing, start delay, shutdown timer, and sensible errors for invalid timer input.
-- Saved settings after quitting and reopening. Collapse individual settings sections or use Collapse all / Expand all; verify entered values remain intact, layout choices are remembered, and invalid timers, callsigns or DTMF access codes reopen their relevant section.
+- Saved settings after quitting and reopening. Collapse individual settings sections or use Collapse all / Expand all; verify entered values remain intact, layout choices are remembered automatically (even without pressing Save), and invalid timers, callsigns or DTMF access codes reopen their relevant section.
 - DTMF remote commands during receive/standby, including a wrong code and ordinary speech. Use a second radio: `*code*1#` start/resume, `*code*2#` pause, `*code*0#` shutdown. Replace `code` with your own setting and release PTT after the command. Voice acknowledgments are optional.
 - Local STOP, remote shutdown, loss of radio connection and screen-off operation. Check that no further transmissions occur after a stop or disconnect. Test screen-off runs while supervised before considering field use.
 - Optional troubleshooting: the flask icon in the app bar opens Experimental tools when idle. Connect the supported radio for receive-only DTMF diagnostics; disconnect before Bluetooth discovery experiments.

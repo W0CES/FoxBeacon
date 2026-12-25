@@ -369,6 +369,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     await p.setDouble(rateKey, rate);
     await p.setDouble(pitchKey, pitch);
     await p.setInt(wpmKey, wpm);
+    await _saveSectionLayout();
     if (notify && mounted) {
       setState(() => _status = 'Settings saved');
       ScaffoldMessenger.of(
@@ -1446,7 +1447,69 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         ),
       );
     }
-    final content = SizedBox(
+    final launchControls = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.demo)
+          Material(
+            color: _armed
+                ? Theme.of(context).colorScheme.primaryContainer
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: _armed
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outline,
+                width: 2,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: CheckboxListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
+              checkboxScaleFactor: 1.6,
+              title: const Text(
+                'Radio setup confirmed - authorized and ready to transmit',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                'I confirm that the station is authorized to operate and the frequency, power and station ID are appropriate.',
+              ),
+              value: _armed,
+              onChanged: _running || _starting
+                  ? null
+                  : (v) => setState(() => _armed = v ?? false),
+            ),
+          ),
+        if (_remoteEnabled) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed:
+                !_starting &&
+                    !_demoReleasing &&
+                    _confirmed &&
+                    widget.ready() &&
+                    !_synthesizing &&
+                    !_previewing &&
+                    (!_voicesLoading || !_voiceControls)
+                ? () => _start(false, remoteWait: true)
+                : null,
+            icon: const Icon(Icons.hearing),
+            label: Text(
+              widget.demo
+                  ? 'Simulate remote start'
+                  : 'Arm and wait for remote start',
+            ),
+          ),
+        ],
+      ],
+    );
+    Widget content({required bool pinLaunch}) => SizedBox(
       width: double.infinity,
       child: SingleChildScrollView(
         child: Column(
@@ -1816,10 +1879,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
             _section(
               _FoxSettingsGroup.setup,
               summary: widget.demo
-                  ? 'Simulation • No radio TX'
-                  : _armed
-                  ? 'Radio setup confirmed'
-                  : 'Radio setup confirmation required',
+                  ? 'Simulation - no radio TX'
+                  : (_screenOff
+                        ? 'Screen-off operation enabled'
+                        : 'Keep screen on'),
               children: [
                 if (widget.demo)
                   const Text(
@@ -1841,65 +1904,6 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                   const Text(
                     'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
                   ),
-                  const SizedBox(height: 12),
-                  Material(
-                    color: _armed
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: _armed
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                        width: 2,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: CheckboxListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      checkboxScaleFactor: 1.6,
-                      title: const Text(
-                        'Radio setup confirmed - authorized and ready to transmit',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        'I confirm that the station is authorized to operate and the frequency, power and station ID are appropriate.',
-                      ),
-                      value: _armed,
-                      onChanged: _running || _starting
-                          ? null
-                          : (v) => setState(() => _armed = v ?? false),
-                    ),
-                  ),
-                ],
-                if (_remoteEnabled) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed:
-                        !_starting &&
-                            !_demoReleasing &&
-                            _confirmed &&
-                            widget.ready() &&
-                            !_synthesizing &&
-                            !_previewing &&
-                            (!_voicesLoading || !_voiceControls)
-                        ? () => _start(false, remoteWait: true)
-                        : null,
-                    icon: const Icon(Icons.hearing),
-                    label: Text(
-                      widget.demo
-                          ? 'Simulate remote start'
-                          : 'Arm and wait for remote start',
-                    ),
-                  ),
                 ],
               ],
             ),
@@ -1909,6 +1913,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 icon: const Icon(Icons.science_outlined),
                 label: const Text('Experimental tools'),
               ),
+            if (!pinLaunch) launchControls,
           ],
         ),
       ),
@@ -1947,25 +1952,41 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     ];
     return PopScope(
       canPop: !_running && !_starting,
-      child: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: content,
-            ),
-          ),
-          Material(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: actions,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // On short screens or with the keyboard open, keep the confirmation
+          // reachable in the scroll view rather than crowding the editor.
+          final pinLaunch =
+              MediaQuery.viewInsetsOf(context).bottom == 0 &&
+              constraints.maxHeight >= 460 &&
+              constraints.maxWidth >= 320 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 19;
+          return Column(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: content(pinLaunch: pinLaunch),
+                ),
               ),
-            ),
-          ),
-        ],
+              if (pinLaunch && (!widget.demo || _remoteEnabled))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: launchControls,
+                ),
+              Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: actions,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
