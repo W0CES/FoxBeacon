@@ -152,7 +152,7 @@ class _FoxDtmfDiagnosticState extends State<FoxDtmfDiagnostic>
   }
 
   String get _report =>
-      'Fox Beacon 0.8.10 — DTMF receive diagnostic\n'
+      'Fox Beacon 0.8.11 — DTMF receive diagnostic\n'
       '32 kHz PCM16 (radio audio only)\n'
       'Received packets: $_packets\n'
       'Received audio: ${(_bytes / 64000).toStringAsFixed(1)} seconds\n'

@@ -19,7 +19,7 @@ Fox Beacon turns an Android device and a compatible amateur radio into a configu
 
 ## Current development
 
-Version 0.8.10 (build 36) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.11 (build 37) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
 
@@ -41,7 +41,7 @@ For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for
 - Demo Mode: local audio and the same hunt controller, with isolated saved settings, simulated DTMF commands and no Bluetooth radio transmission commands. Analog audio is listed as planned, not yet supported.
 - Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test; standard keys and speech-rejection bench tested on UV-PRO
 - Automatic phone receive-monitor mute during hunts and DTMF testing, without changing Android volume or interrupting received PCM decoding
-- Collapsible settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Tap section headings or Collapse all / Expand all; collapsed cards show summaries. Layout choices are saved automatically and remembered separately for demo and radio operation. Radio setup confirmation and remote-start controls are outside the collapsible groups, normally pinned above Save/Test/Start; radio authorization is never remembered. Experimental tools are available separately via the flask icon in the app bar when idle.
+- Collapsible settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Tap section headings or Collapse all / Expand all; collapsed cards show summaries. Layout choices are saved automatically and remembered separately for demo and radio operation. Radio setup confirmation and remote-start controls are outside the collapsible groups at the bottom of the scrolling settings, with Save/Test/Start fixed below; radio authorization is never remembered. Experimental tools are available separately via the flask icon in the app bar when idle.
 
 ## Build
 

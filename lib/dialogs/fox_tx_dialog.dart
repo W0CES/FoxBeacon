@@ -1511,7 +1511,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         ],
       ],
     );
-    Widget content({required bool pinLaunch}) => SizedBox(
+    final content = SizedBox(
       width: double.infinity,
       child: SingleChildScrollView(
         child: Column(
@@ -1915,7 +1915,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 icon: const Icon(Icons.science_outlined),
                 label: const Text('Experimental tools'),
               ),
-            if (!pinLaunch) launchControls,
+            if (!widget.demo || _remoteEnabled) ...[
+              launchControls,
+              const SizedBox(height: 8),
+            ],
           ],
         ),
       ),
@@ -1954,41 +1957,25 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     ];
     return PopScope(
       canPop: !_running && !_starting,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // On short screens or with the keyboard open, keep the confirmation
-          // reachable in the scroll view rather than crowding the editor.
-          final pinLaunch =
-              MediaQuery.viewInsetsOf(context).bottom == 0 &&
-              constraints.maxHeight >= 460 &&
-              constraints.maxWidth >= 320 &&
-              MediaQuery.textScalerOf(context).scale(14) <= 19;
-          return Column(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: content(pinLaunch: pinLaunch),
-                ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: content,
+            ),
+          ),
+          Material(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: actions,
               ),
-              if (pinLaunch && (!widget.demo || _remoteEnabled))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
-                  child: launchControls,
-                ),
-              Material(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: actions,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }

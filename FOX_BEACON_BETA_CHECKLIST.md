@@ -129,3 +129,8 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 
 - [ ] Confirm the pinned confirmation card takes less space while remaining easy to tap; the full row toggles the checkbox and the frequency, power, ID and authorization reminder remains readable.
 - [ ] Check unchecked-by-default behavior and disabled Test/Start/remote arm until confirmed.
+
+## Scrollable radio confirmation (0.8.11)
+
+- [ ] On all screen sizes, scroll to the bottom to reach the separate compact confirmation and remote-start button when enabled; neither stays pinned while scrolling. Save/Test/Start stay fixed.
+- [ ] Collapse all groups and verify confirmation remains independently accessible and not collapsed. Test, Start and remote arm still require authorization.

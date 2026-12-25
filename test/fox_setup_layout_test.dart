@@ -62,13 +62,22 @@ void main() {
     await tester.pumpWidget(page());
     await tester.pumpAndSettle();
     expect(tester.widget<CheckboxListTile>(confirm).value, isFalse);
+    expect(confirm.hitTestable(), findsNothing);
+    expect(
+      find.ancestor(of: confirm, matching: find.byType(SingleChildScrollView)),
+      findsOneWidget,
+    );
+    expect(start.hitTestable(), findsOneWidget);
     expect(tester.widget<FilledButton>(start).onPressed, isNull);
     await tester.tap(find.text('Collapse all'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(remote);
     await tester.pumpAndSettle();
     expect(confirm.hitTestable(), findsOneWidget);
     expect(tester.getSize(confirm).height, lessThanOrEqualTo(100));
     expect(find.text('Continue with screen off'), findsNothing);
     expect(remote.hitTestable(), findsOneWidget);
+    expect(start.hitTestable(), findsOneWidget);
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(start).onPressed, isNotNull);
