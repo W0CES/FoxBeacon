@@ -1,16 +1,16 @@
 # Fox Beacon — alpha tester guide
 
-**Version 0.8.4 (build 30)** · Project creator: John Bowerman (W0CES)
+**Version 0.8.5 (build 31)** · Project creator: John Bowerman (W0CES)
 
 Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. Other radios are not yet supported for automatic beacon transmission; their development tools are on a separate Experimental tools page.
 
 ## Getting started
 
-1. Install the versioned `FoxBeacon-0.8.4+30-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
-2. Pair the radio in Android Bluetooth settings, then open Fox Beacon and select **Find paired radios**.
+1. Install the versioned `FoxBeacon-0.8.5+31-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
+2. Read and acknowledge the license and responsible-use notice when opening Fox Beacon for the first time. No license is required for Demo Mode with no RF transmission. For Bluetooth operation, pair the radio in Android Bluetooth settings and select **Find paired radios**.
 3. Enter your station callsign, choose a sound and ID mode, and set the TX and standby timers. Optionally configure the message and voice. Save preserves settings on that phone.
 4. On the radio, select the test frequency, TX power and a suitable transmit timeout. Use a dummy load for bench testing and independently monitor the transmitter. Consider disabling automatic APRS position reports for a hunt.
-5. Confirm radio setup, then use **Test** for one cycle or **Start** for a hunt. STOP must end the hunt. If you enable DTMF, the **Arm and wait for remote start** button is below the radio setup confirmation.
+5. Confirm radio setup and operating authorization, then use **Test** for one cycle or **Start** for a hunt. STOP must end the hunt. If you enable DTMF, the **Arm and wait for remote start** button is below the radio setup confirmation.
 
 ## What to test
 

@@ -1713,11 +1713,14 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                       controlAffinity: ListTileControlAffinity.leading,
                       checkboxScaleFactor: 1.6,
                       title: const Text(
-                        'Radio setup confirmed - ready to transmit',
+                        'Radio setup confirmed - authorized and ready to transmit',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
+                      ),
+                      subtitle: const Text(
+                        'I confirm that the station is authorized to operate and the frequency, power and station ID are appropriate.',
                       ),
                       value: _armed,
                       onChanged: _running || _starting

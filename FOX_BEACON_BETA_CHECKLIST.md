@@ -93,3 +93,9 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Verify no radio commands, no underlying radio connection, and distinct demo and live saved settings.
 - [ ] Verify backgrounding/screen lock stops demo playback, and exit/re-entry works.
 - [ ] Regression test real UV-PRO connection and hunt with DTMF and screen-off operation.
+
+## License and responsible use (0.8.5)
+
+- [ ] Fresh install or first upgrade to this version: no radio or demo screen before notice acknowledgment; the full notice scrolls on a small phone.
+- [ ] After acknowledging, restart the app: no repeat notice; full text remains in About.
+- [ ] Demo Mode remains usable without radio authorization; real radio Test, Start and remote arm require the updated unchecked-by-default radio confirmation.

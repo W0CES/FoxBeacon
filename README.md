@@ -4,7 +4,7 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.8.4 (build 30) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.5 (build 31) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
 
@@ -40,6 +40,10 @@ From the repository root:
 On the existing Windows development machine, run build-foxbeacon.cmd to build an APK with its version in the filename. The script currently expects Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust that path for another installation. The output is under build/app/outputs/flutter-apk/.
 
 The internal Dart package name remains htcommander for source compatibility. Local package dependencies are in third_party/ and sherpa_stubs/.
+
+## License and responsible use
+
+Transmit only under the control of an appropriately licensed or legally authorized amateur radio operator. In the United States, comply with FCC Part 97; elsewhere follow the applicable licensing requirements and regulations. The operator is responsible for lawful frequency selection, power, station identification, interference avoidance and transmitter control. Fox Beacon does not verify licenses or ensure regulatory compliance. Demo Mode can be explored without a license when no RF transmission takes place. Disconnect external radio audio and VOX equipment before demo playback.
 
 ## Bench testing
 

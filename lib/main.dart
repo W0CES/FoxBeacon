@@ -11,6 +11,7 @@ import 'radio/radio_transport.dart';
 import 'services/bluetooth_service.dart';
 import 'services/data_broker.dart';
 import 'services/data_broker_client.dart';
+import 'widgets/fox_license_notice.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,13 +71,51 @@ class _RadioHomeState extends State<RadioHome> {
   String _status = 'Pair your radio in Android Bluetooth settings first.';
   bool _busy = false;
   bool _demo = false;
+  bool? _noticeAccepted;
+  bool _savingNotice = false;
   Timer? _poll;
   @override
   void initState() {
     super.initState();
+    unawaited(_loadLicenseNotice());
     _poll = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  Future<void> _loadLicenseNotice() async {
+    var accepted = false;
+    try {
+      accepted = await FoxLicenseAcknowledgment.isAccepted();
+    } catch (_) {
+      // If preferences are unavailable, present the notice again.
+    }
+    if (mounted) setState(() => _noticeAccepted = accepted);
+  }
+
+  Future<void> _acceptLicenseNotice() async {
+    if (_savingNotice || _noticeAccepted != false) return;
+    setState(() => _savingNotice = true);
+    var saved = false;
+    try {
+      saved = await FoxLicenseAcknowledgment.accept();
+    } catch (_) {
+      // The acknowledgment still applies to this session.
+    }
+    if (!mounted) return;
+    setState(() {
+      _noticeAccepted = true;
+      _savingNotice = false;
+    });
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Acknowledged for this session. The notice could not be saved.',
+          ),
+        ),
+      );
+    }
   }
 
   bool get _connected =>
@@ -227,6 +266,8 @@ class _RadioHomeState extends State<RadioHome> {
         Text(
           'Use the radio’s own transmit timeout as an independent safeguard. Screen-off hunts require the active notification.',
         ),
+        const SizedBox(height: 20),
+        const FoxLicenseNotice(),
         SizedBox(height: 12),
         Text(
           'Built with radio transport adapted from HTCommander by Ylian Saint-Hilaire, licensed under Apache 2.0.',
@@ -248,6 +289,17 @@ class _RadioHomeState extends State<RadioHome> {
 
   @override
   Widget build(BuildContext context) {
+    if (_noticeAccepted != true) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Fox Beacon')),
+        body: _noticeAccepted == null
+            ? const Center(child: CircularProgressIndicator())
+            : FoxLicenseGate(
+                onAccept: _acceptLicenseNotice,
+                saving: _savingNotice,
+              ),
+      );
+    }
     final connection = _connected
         ? (_audio
               ? (_ready ? 'Radio ready' : 'Transmit locked')
@@ -446,6 +498,17 @@ class _RadioHomeState extends State<RadioHome> {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
+                          const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.gavel, color: Colors.orangeAccent),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(FoxLicenseNotice.shortNotice),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
                           const Text(
                             'Select the hunt frequency and TX power level on your radio. Set the radio TX timeout as a backup. Fox Beacon does not change your frequency or power settings.',
                           ),
