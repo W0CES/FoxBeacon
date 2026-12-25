@@ -72,6 +72,32 @@ class FoxWaveform {
     return wav.buffer.asUint8List();
   }
 
+  /// Raise spoken ID/announcement level independently of the beacon tones.
+  /// Limit amplification for quiet voices and retain headroom for the radio.
+  static Uint8List levelVoice(Uint8List pcm) {
+    if (pcm.isEmpty || pcm.length.isOdd) {
+      throw ArgumentError('Invalid synthesized voice audio.');
+    }
+    final voice = ByteData.sublistView(pcm);
+    var peak = 0;
+    for (var i = 0; i < pcm.length; i += 2) {
+      peak = math.max(peak, voice.getInt16(i, Endian.little).abs());
+    }
+    if (peak < 100) throw ArgumentError('Synthesized voice audio is silent.');
+    const targetPeak = 21000;
+    const maxGain = 4.0;
+    final gain = math.min(maxGain, targetPeak / peak);
+    final result = ByteData(pcm.length);
+    for (var i = 0; i < pcm.length; i += 2) {
+      result.setInt16(
+        i,
+        (voice.getInt16(i, Endian.little) * gain).round(),
+        Endian.little,
+      );
+    }
+    return result.buffer.asUint8List();
+  }
+
   /// Exactly [seconds] of signed little-endian PCM, including station ID.
   /// The transmitter receives a single precomputed, bounded audio job.
   static Uint8List generate({
@@ -161,20 +187,12 @@ class FoxWaveform {
       );
     }
     if (voicePcm != null) {
-      final voice = ByteData.sublistView(voicePcm);
-      int peak = 0;
-      for (var i = 0; i < voiceSamples; i++) {
-        peak = math.max(peak, voice.getInt16(i * 2, Endian.little).abs());
-      }
-      if (peak < 100) throw ArgumentError('Synthesized voice audio is silent.');
-      final gain = math.min(2.0, 13000 / peak);
-      for (var i = 0; i < voiceSamples; i++) {
-        out.setInt16(
-          (idStart + i) * 2,
-          (voice.getInt16(i * 2, Endian.little) * gain).round(),
-          Endian.little,
-        );
-      }
+      final voice = levelVoice(voicePcm);
+      out.buffer.asUint8List().setRange(
+        idStart * 2,
+        (idStart + voiceSamples) * 2,
+        voice,
+      );
     }
     final cwStart = idStart + voiceSamples + idGap;
     for (var i = 0; i < cw.length; i++) {

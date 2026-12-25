@@ -248,7 +248,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
           'Voice preview failed. Check Android text-to-speech settings.',
         );
       await _previewPlayer.play(
-        BytesSource(FoxVoiceChoice.previewWav(pcm)),
+        BytesSource(FoxVoiceChoice.previewWav(FoxWaveform.levelVoice(pcm))),
         volume: 0.8,
       );
     } catch (e) {
