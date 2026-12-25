@@ -46,6 +46,19 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   DateTime? _lastHeartbeat;
   StreamSubscription<void>? _previewDone;
   final _broker = DataBrokerClient();
+  bool _monitorMuted = false;
+
+  void _setMonitorMute(bool muted) {
+    if (_monitorMuted == muted) return;
+    _monitorMuted = muted;
+    _broker.dispatch(
+      deviceId: widget.deviceId,
+      name: 'SetFoxMonitorMute',
+      data: muted,
+      store: false,
+    );
+  }
+
   final _call = TextEditingController();
   final _tx = TextEditingController(text: '30');
   final _rx = TextEditingController(text: '30');
@@ -651,6 +664,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       final minutes = timing.minutes;
       await _stopPreview();
       if (!mounted || generation != _generation || !widget.ready()) return;
+      _setMonitorMute(true);
       if (_screenOff) {
         // Notification permission is requested before the hunt is armed/running.
         final permission = await Permission.notification.request();
@@ -870,6 +884,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         store: false,
       );
     }
+    _setMonitorMute(false);
     if (endService) unawaited(_endService());
     if (refresh && mounted) setState(() {});
   }

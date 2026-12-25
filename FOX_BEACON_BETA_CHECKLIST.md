@@ -60,3 +60,9 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] During remote pause/wait, configured shutdown still expires; no restart.
 - [ ] During a long receive burst or partially entered DTMF frame, no scheduled RF starts.
 - [ ] Disconnect radio while listening; reconnect does not rearm. Repeat with notifications/service disabled during a screen-off hunt.
+
+## Receive-monitor mute (0.8.1)
+
+- [ ] Leave Android media volume audible; verify no received audio plays on the phone during a hunt, remote wait/pause, or receive diagnostic.
+- [ ] Use two control radios to start, pause, resume, and disarm; confirm DTMF decoding and transmitted tones/voice remain correct.
+- [ ] Stop or disconnect; verify the previous monitor behavior is restored and Android volume is unchanged. Confirm voice/siren previews still work.

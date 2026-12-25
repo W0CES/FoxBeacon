@@ -621,6 +621,43 @@ void main() {
       },
     );
 
+    test('Fox monitor mute preserves RX PCM and restores playback', () async {
+      final events = <Map<String, Object?>>[];
+      final engine = AudioEngine(events.add);
+      addTearDown(() => engine.handleCommand({'cmd': 'shutdown'}));
+      final packets = await rxPackets(3);
+      Future<void> receive(List<Uint8List> frames) async {
+        for (final packet in frames) {
+          await engine.handleCommand({'cmd': 'rx', 'bytes': packet});
+        }
+        await engine.handleCommand({
+          'cmd': 'rx',
+          'bytes': Uint8List.fromList([0x7e, 0x01, 0x00, 0x7e]),
+        });
+      }
+
+      // A single packet is buffered in pre-roll before the mute begins.
+      await engine.handleCommand({'cmd': 'rx', 'bytes': packets.first});
+      await engine.handleCommand({'cmd': 'setFoxMonitorMute', 'value': true});
+      await receive(packets);
+      expect(events.where((e) => e['evt'] == 'play'), isEmpty);
+      expect(events.where((e) => e['evt'] == 'audioData'), hasLength(4));
+
+      // Restoring the hunt monitor never overrides the ordinary user mute.
+      await engine.handleCommand({'cmd': 'setMute', 'value': true});
+      await engine.handleCommand({'cmd': 'setFoxMonitorMute', 'value': false});
+      events.clear();
+      await receive(packets);
+      expect(events.where((e) => e['evt'] == 'play'), isEmpty);
+      expect(events.where((e) => e['evt'] == 'audioData'), hasLength(3));
+
+      await engine.handleCommand({'cmd': 'setMute', 'value': false});
+      events.clear();
+      await receive(packets);
+      expect(events.where((e) => e['evt'] == 'play'), hasLength(3));
+      expect(events.where((e) => e['evt'] == 'audioData'), hasLength(3));
+    });
+
     Future<List<String>> run(
       List<Uint8List> packets,
       Set<int> dropped, {

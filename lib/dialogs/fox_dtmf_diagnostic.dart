@@ -99,14 +99,25 @@ class _FoxDtmfDiagnosticState extends State<FoxDtmfDiagnostic>
   void _start() {
     if (!_available) return;
     _decoder.reset();
+    _setMonitorMute(true);
     setState(() {
       _listening = true;
-      _status = 'Listening for DTMF on received radio audio.';
+      _status = 'Listening for DTMF. Phone RX monitor muted.';
     });
+  }
+
+  void _setMonitorMute(bool muted) {
+    _broker.dispatch(
+      deviceId: widget.deviceId,
+      name: 'SetFoxMonitorMute',
+      data: muted,
+      store: false,
+    );
   }
 
   void _stop([String status = 'Listening stopped.']) {
     _decoder.reset();
+    if (_listening) _setMonitorMute(false);
     if (!mounted) return;
     setState(() {
       _listening = false;
@@ -134,13 +145,14 @@ class _FoxDtmfDiagnosticState extends State<FoxDtmfDiagnostic>
   @override
   void dispose() {
     _refresh?.cancel();
+    if (_listening) _setMonitorMute(false);
     _broker.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   String get _report =>
-      'Fox Beacon 0.8.0 — DTMF receive diagnostic\n'
+      'Fox Beacon 0.8.1 — DTMF receive diagnostic\n'
       '32 kHz PCM16 (radio audio only)\n'
       'Received packets: $_packets\n'
       'Received audio: ${(_bytes / 64000).toStringAsFixed(1)} seconds\n'

@@ -95,6 +95,12 @@ class FoxHuntScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
+                Text(
+                  'Phone RX monitor muted',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(

@@ -62,6 +62,8 @@ class RadioAudio {
   // Tracked here for persistence and passed to the engine on init / change.
   double _outputVolume = 1.0;
   bool _isMuted = false;
+  // Session-only RX monitor suppression; never persisted as the user's mute.
+  bool _foxMonitorMuted = false;
   String _outputDeviceId = '';
 
   // PCM playback sink (native player on desktop, flutter_pcm_sound on mobile).
@@ -112,6 +114,11 @@ class RadioAudio {
       deviceId: deviceId,
       name: 'SetMute',
       callback: _onSetMute,
+    );
+    _broker.subscribe(
+      deviceId: deviceId,
+      name: 'SetFoxMonitorMute',
+      callback: _onSetFoxMonitorMute,
     );
     _broker.subscribe(
       deviceId: deviceId,
@@ -244,6 +251,7 @@ class RadioAudio {
           'cmd': 'init',
           'volume': _outputVolume,
           'muted': _isMuted,
+          'foxMonitorMuted': _foxMonitorMuted,
         });
         break;
       case 'ready':
@@ -343,7 +351,7 @@ class RadioAudio {
       macAddress,
       enabled: enabled,
       audible: _isAudibleRadio,
-      muted: _isMuted || radio.isOnMuteChannel(),
+      muted: _isMuted || _foxMonitorMuted || radio.isOnMuteChannel(),
       volume: PcmPlayer.hostOutputVolume,
     );
   }
@@ -447,6 +455,13 @@ class RadioAudio {
         store: true,
       );
     }
+  }
+
+  void _onSetFoxMonitorMute(int deviceId, String name, Object? data) {
+    if (data is! bool) return;
+    _foxMonitorMuted = data;
+    _syncNativePlayback();
+    _sendToEngine(<String, Object?>{'cmd': 'setFoxMonitorMute', 'value': data});
   }
 
   void _onSetOutputAudioDevice(int deviceId, String name, Object? data) {
@@ -831,6 +846,8 @@ class RadioAudio {
 
   Future<void> _playPcm(Int16List pcm, {bool received = false}) async {
     if (!_running || !_pcmSoundReady) return;
+    // Also drop RX playback already en route from the engine isolate.
+    if (received && _foxMonitorMuted) return;
     // Only the radio selected in the main form is audible. Non-selected radios
     // still decode, record and process data; they just don't feed the speaker.
     if (!_isAudibleRadio) return;

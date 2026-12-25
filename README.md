@@ -4,7 +4,7 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.8.0 (build 26) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.1 (build 27) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 | Radio / interface | Status |
 | --- | --- |
@@ -22,6 +22,7 @@ Version 0.8.0 (build 26) is a development build, not a public release. The BTECH
 - Local saved settings and voice preview
 - Hunt status, countdown and stop control
 - Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test; standard keys and speech-rejection bench tested on UV-PRO
+- Automatic phone receive-monitor mute during hunts and DTMF testing, without changing Android volume or interrupting received PCM decoding
 
 ## Build
 
@@ -56,4 +57,4 @@ Disabled by default. Enter a 4–8 digit access code, confirm radio setup and ei
 
 Hold PTT until the command is complete, then release. Send each digit within five seconds of the last. The app waits for received audio to clear before keying. A configured shutdown limit continues during remote wait and pauses. Local STOP, loss of radio readiness and scheduled shutdown disarm remote control. The code is a local setting and is sent as audible tones, not secure authentication. Do not rely on it to protect against replay. Command acknowledgment is shown on-screen only.
 
-Bench test the new command execution and shutdown behavior before use at a hunt. Only the diagnostic decoding path has been physically verified so far.
+The operator reported successful DTMF control from two radios when the phone volume was muted on the preceding build. The automatic monitor mute in 0.8.1 still requires a hardware retest. Bench test command execution and shutdown before use at a hunt.

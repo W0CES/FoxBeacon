@@ -172,6 +172,7 @@ class AudioEngine {
 
   double _outputVolume = 1.0;
   bool _isMuted = false;
+  bool _foxMonitorMuted = false;
 
   // Audio-run state tracking (a "run" is a continuous burst of audio).
   bool _inAudioRun = false;
@@ -250,6 +251,7 @@ class AudioEngine {
       case 'init':
         _outputVolume = (msg['volume'] as num?)?.toDouble() ?? 1.0;
         _isMuted = (msg['muted'] as bool?) ?? false;
+        _foxMonitorMuted = (msg['foxMonitorMuted'] as bool?) ?? false;
         _emit(<String, Object?>{'evt': 'ready'});
         break;
       case 'reset':
@@ -268,6 +270,10 @@ class AudioEngine {
         break;
       case 'setMute':
         _isMuted = (msg['value'] as bool?) ?? _isMuted;
+        break;
+      case 'setFoxMonitorMute':
+        _foxMonitorMuted = (msg['value'] as bool?) ?? _foxMonitorMuted;
+        if (_foxMonitorMuted) _resetRxPreroll();
         break;
       case 'startRecording':
         final String? filename = msg['filename'] as String?;
@@ -388,8 +394,10 @@ class AudioEngine {
   // Emits any buffered pre-roll PCM to the speaker in one burst and switches to
   // direct playback for the rest of the run.
   void _flushRxPreroll() {
-    for (final Int16List chunk in _rxPrerollChunks) {
-      _emitPlay(chunk, received: true);
+    if (!_foxMonitorMuted) {
+      for (final Int16List chunk in _rxPrerollChunks) {
+        _emitPlay(chunk, received: true);
+      }
     }
     _rxPrerollChunks.clear();
     _rxPrerollSampleCount = 0;
@@ -582,7 +590,9 @@ class AudioEngine {
     if (samples.isEmpty) return;
     final bool isOnMuteChannel = _muteChannel;
     if (!isOnMuteChannel) {
-      if (!_isMuted && !isTransmit) _emitReceivePlayback(samples);
+      if (!_isMuted && !_foxMonitorMuted && !isTransmit) {
+        _emitReceivePlayback(samples);
+      }
       _recorder?.write(samples);
     }
     final pcmBytes = samples.buffer.asUint8List(
