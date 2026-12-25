@@ -10,12 +10,38 @@
 
 <p align="center">
   <a href="ALPHA_TEST_GUIDE.md">Alpha tester guide</a> &middot;
+  <a href="#screenshots">Screenshots</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#build">Build</a> &middot;
   <a href="FOX_BEACON_BETA_CHECKLIST.md">Test checklist</a>
 </p>
 
 Fox Beacon turns an Android device and a compatible amateur radio into a configurable transmitter for fox hunts (amateur radio direction finding). It cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals. No radio? Try Demo Mode to explore the app without RF transmission.
+
+## Screenshots
+
+Fox Beacon alpha interface (0.8.11-era layout). The callsign and announcement shown are example operator settings, not app defaults.
+
+<table>
+  <tr>
+    <th>Startup &amp; interface selection</th>
+    <th>Hunt settings</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/startup.jpg"><img src="docs/screenshots/startup.jpg" alt="Startup screen with Fox Beacon mascot, Bluetooth pairing and Demo Mode" width="280" /></a></td>
+    <td align="center"><a href="docs/screenshots/settings.jpg"><img src="docs/screenshots/settings.jpg" alt="Six collapsed settings groups and radio setup confirmation in the scrolling settings" width="280" /></a></td>
+  </tr>
+  <tr>
+    <th>Active transmitter hunt</th>
+    <th>About Fox Beacon</th>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/active-hunt.jpg"><img src="docs/screenshots/active-hunt.jpg" alt="Active hunt with animated fox, transmission countdown, cycle count and STOP button" width="280" /></a></td>
+    <td align="center"><a href="docs/screenshots/about.jpg"><img src="docs/screenshots/about.jpg" alt="About dialog with version, hide-and-seek fox mascot and creator credit" width="280" /></a></td>
+  </tr>
+</table>
+
+Select a screenshot to view it at full size.
 
 ## Current development
 
