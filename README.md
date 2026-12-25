@@ -1,8 +1,21 @@
-# Fox Beacon
+<p align="center">
+  <img src="assets/images/fox_beacon_icon.png" alt="Fox Beacon app icon: an orange fox holding a handheld radio" width="144" />
+</p>
 
-*The fox is on the air.*
+<h1 align="center">FOX BEACON</h1>
 
-An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES). Fox Beacon cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals.
+<p align="center"><em>The fox is on the air.</em></p>
+<p align="center"><strong>Amateur Radio Transmitter Hunt Controller</strong></p>
+<p align="center">By W0CES &mdash; John Bowerman</p>
+
+<p align="center">
+  <a href="ALPHA_TEST_GUIDE.md">Alpha tester guide</a> &middot;
+  <a href="#features">Features</a> &middot;
+  <a href="#build">Build</a> &middot;
+  <a href="FOX_BEACON_BETA_CHECKLIST.md">Test checklist</a>
+</p>
+
+Fox Beacon turns an Android device and a compatible amateur radio into a configurable transmitter for fox hunts (amateur radio direction finding). It cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals. No radio? Try Demo Mode to explore the app without RF transmission.
 
 ## Current development
 
@@ -54,6 +67,10 @@ Transmit only under the control of an appropriately licensed or legally authoriz
 Use a suitable dummy load and independently monitor the radio during development. Confirm frequency, power and radio transmit timeout before enabling a hunt. If appropriate for the hunt, disable automatic APRS position reports. Test that STOP and Bluetooth disconnect end RF transmission. See FOX_BEACON_BETA_CHECKLIST.md for acceptance checks. Unattended operation and universal radio support are not yet verified.
 
 ## Credits and licensing
+
+<p align="center">
+  <img src="assets/images/fox_beacon_big_ht_still.png" alt="Fox Beacon mascot sneaking along with an oversized handheld radio" width="200" />
+</p>
 
 Fox Beacon development: John Bowerman, W0CES.
 
