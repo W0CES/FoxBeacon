@@ -27,7 +27,7 @@ if not exist "%OUT%\app-debug.apk" (
   popd
   exit /b 1
 )
-set "FOXNAM=FoxBeacon-%FOX_VERSION%-debug.apk"
+set "FOXNAM=FoxBeacon-%FOX_VERSION%.apk"
 copy /y "%OUT%\app-debug.apk" "%OUT%\%FOXNAM%" >nul
 if errorlevel 1 (
   echo ERROR: Could not copy the APK to the versioned filename.

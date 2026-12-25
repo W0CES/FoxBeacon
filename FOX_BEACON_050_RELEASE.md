@@ -15,4 +15,4 @@ C:\src\flutter-3.47.9\bin\flutter.bat build apk --debug
 
 APK: `build\app\outputs\flutter-apk\app-debug.apk`. The new icon should appear on Android's launcher after installing the update; if the launcher caches the prior icon, restart the launcher/phone or remove and re-add the home-screen shortcut (no app uninstall required).
 
-For automatic versioned APK filenames, run `build-foxbeacon.cmd` instead of the direct Flutter command. It reads the version and build number from pubspec.yaml and copies the newly built APK to `build\app\outputs\flutter-apk\FoxBeacon-<version>+<build>-debug.apk`. The standard app-debug.apk is also retained.
+For automatic versioned APK filenames, run `build-foxbeacon.cmd` instead of the direct Flutter command. It reads the version and build number from pubspec.yaml and copies the newly built APK to `build\app\outputs\flutter-apk\FoxBeacon-<version>+<build>.apk`. The standard app-debug.apk is also retained.

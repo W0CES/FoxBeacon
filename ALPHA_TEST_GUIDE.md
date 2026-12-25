@@ -6,7 +6,7 @@ Thank you for helping test Fox Beacon, an Android controller for amateur-radio t
 
 ## Getting started
 
-1. Install the versioned `FoxBeacon-0.8.10+36-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
+1. Install the versioned `FoxBeacon-0.8.10+36.apk` supplied by the project creator. This is an alpha development APK built in debug mode, not a Play Store release.
 2. Read and acknowledge the license and responsible-use notice when opening Fox Beacon for the first time. No license is required for Demo Mode with no RF transmission. For Bluetooth operation, pair the radio in Android Bluetooth settings and select **Find paired radios**.
 3. Enter your station callsign, choose a sound and ID mode, and set the TX and standby timers. Optionally configure the message and voice. Save preserves settings on that phone.
 4. On the radio, select the test frequency, TX power and a suitable transmit timeout. Use a dummy load for bench testing and independently monitor the transmitter. Consider disabling automatic APRS position reports for a hunt.

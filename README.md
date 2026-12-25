@@ -52,7 +52,7 @@ From the repository root:
     flutter pub get
     flutter build apk --debug
 
-On the existing Windows development machine, run build-foxbeacon.cmd to build an APK with its version in the filename. The script currently expects Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust that path for another installation. The output is under build/app/outputs/flutter-apk/.
+On the existing Windows development machine, run build-foxbeacon.cmd to build an APK with its version in the filename. The script currently expects Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust that path for another installation. The versioned output is `FoxBeacon-<version>+<build>.apk` under `build/app/outputs/flutter-apk/`. This remains a debug-mode development build; only the filename is simplified.
 
 The internal Dart package name remains htcommander for source compatibility. Local package dependencies are in third_party/ and sherpa_stubs/.
 
