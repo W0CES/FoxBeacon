@@ -136,11 +136,11 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Collapse all groups and verify confirmation remains independently accessible and not collapsed. Test, Start and remote arm still require authorization.
 
 
-## VERO/VGC VR-N76 and VR-N7600 compatibility
+## VERO/VGC VR-N76, VR-N7600 and Radioddity DB50-B compatibility
 
 - [ ] Android pairing, vendor audio service discovery and normal radio connection.
 - [ ] Supervised dummy-load Test: key-up, tone and voice/CW ID heard on a separate receiver, complete unkey.
 - [ ] STOP during TX, disconnect and no unexpected restart.
 - [ ] RX PCM, DTMF control and voice acknowledgments; repeat timing, screen-off and saved-settings checks.
-- [ ] For the VR-N7600, check low-power settings, power supply, dummy-load rating and temperature during supervised repeated transmissions.
+- [ ] For the VR-N7600 and DB50-B, check low-power settings, power supply, dummy-load rating and temperature during supervised repeated transmissions.
 - [ ] Record the exact radio model, firmware and phone/Android version; validate each model separately.

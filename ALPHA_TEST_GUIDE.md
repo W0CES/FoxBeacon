@@ -2,7 +2,7 @@
 
 **Version 0.8.13 (build 39)** · Project creator: John Bowerman (W0CES)
 
-Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. The VERO/VGC VR-N76 and VR-N7600 use the existing HTCommander Bluetooth transport and are candidates for normal beacon operation, pending hardware verification. Other radio transports remain experimental; their development tools are on a separate Experimental tools page.
+Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. The VERO/VGC VR-N76, VR-N7600 and Radioddity DB50-B use the existing HTCommander Bluetooth transport and are candidates for normal beacon operation, pending hardware verification. Other radio transports remain experimental; their development tools are on a separate Experimental tools page.
 
 ## Getting started
 
@@ -34,14 +34,14 @@ On the startup screen, choose **Demo Mode (no radio required)**. Disconnect radi
 - Local STOP, remote shutdown, loss of radio connection and screen-off operation. Check that no further transmissions occur after a stop or disconnect. Test screen-off runs while supervised before considering field use.
 - Optional troubleshooting: the flask icon in the app bar opens Experimental tools when idle. Connect the supported radio for receive-only DTMF diagnostics; disconnect before Bluetooth discovery experiments.
 
-### With a VERO/VGC VR-N76 or VR-N7600 (compatibility testing)
+### With a VERO/VGC VR-N76, VR-N7600 or Radioddity DB50-B (compatibility testing)
 
 Pair the radio in Android Bluetooth settings, then use Find paired radios, just as for UV-PRO. The app checks for the vendor Bluetooth Classic audio service; no model-specific mode is needed. A matching service or Radio ready status is not proof of RF operation.
 
 - Begin with a supervised dummy-load test. Verify connection, audible beacon tones and complete voice/CW ID on a separate receiver, actual key-up and unkey, and STOP during a transmission.
 - If those checks pass, repeat the UV-PRO test cases above, including DTMF receive, voice acknowledgments, reconnect and screen-off behavior. Report firmware version, phone model and results before claiming compatibility.
 
-For the VR-N7600 mobile, the manufacturer rates low/medium/high power at 8/25/50 W. Start at low power with a suitably rated dummy load and power supply, and monitor temperature and duty cycle. Fox Beacon does not set radio power.
+For the VR-N7600 and DB50-B mobiles, the manufacturers rate low/medium/high power at 8/25/50 W. Start at low power with a suitably rated dummy load and power supply, and monitor temperature and duty cycle. Fox Beacon does not set radio power.
 
 ## Send feedback
 
