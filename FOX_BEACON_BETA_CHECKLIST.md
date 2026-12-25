@@ -124,3 +124,8 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 ## Startup branding (0.8.9)
 
 - [ ] Verify FOX BEACON, the tagline, Amateur Radio Transmitter Hunt Controller, the static mascot and By W0CES display clearly on the startup screen.
+
+## Compact radio confirmation (0.8.10)
+
+- [ ] Confirm the pinned confirmation card takes less space while remaining easy to tap; the full row toggles the checkbox and the frequency, power, ID and authorization reminder remains readable.
+- [ ] Check unchecked-by-default behavior and disabled Test/Start/remote arm until confirmed.

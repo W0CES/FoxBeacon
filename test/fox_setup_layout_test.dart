@@ -52,7 +52,7 @@ void main() {
     );
     final confirm = find.widgetWithText(
       CheckboxListTile,
-      'Radio setup confirmed - authorized and ready to transmit',
+      'Radio setup confirmed',
     );
     final start = find.widgetWithText(FilledButton, 'Start');
     final remote = find.ancestor(
@@ -66,6 +66,7 @@ void main() {
     await tester.tap(find.text('Collapse all'));
     await tester.pumpAndSettle();
     expect(confirm.hitTestable(), findsOneWidget);
+    expect(tester.getSize(confirm).height, lessThanOrEqualTo(100));
     expect(find.text('Continue with screen off'), findsNothing);
     expect(remote.hitTestable(), findsOneWidget);
     await tester.tap(confirm);

@@ -1468,17 +1468,19 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
             clipBehavior: Clip.antiAlias,
             child: CheckboxListTile(
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
+                horizontal: 8,
+                vertical: 2,
               ),
+              dense: true,
               controlAffinity: ListTileControlAffinity.leading,
-              checkboxScaleFactor: 1.6,
+              checkboxScaleFactor: 1.2,
               title: const Text(
-                'Radio setup confirmed - authorized and ready to transmit',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                'Radio setup confirmed',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
-                'I confirm that the station is authorized to operate and the frequency, power and station ID are appropriate.',
+                'Authorized to transmit. Frequency, power and ID checked.',
+                style: TextStyle(fontSize: 12),
               ),
               value: _armed,
               onChanged: _running || _starting
@@ -1971,7 +1973,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
               ),
               if (pinLaunch && (!widget.demo || _remoteEnabled))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
                   child: launchControls,
                 ),
               Material(
