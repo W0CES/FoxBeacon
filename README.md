@@ -4,7 +4,9 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.8.2 (build 28) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.3 (build 29) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+
+For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
 
 | Radio / interface | Status |
 | --- | --- |
@@ -23,6 +25,7 @@ Version 0.8.2 (build 28) is a development build, not a public release. The BTECH
 - Hunt status, countdown and stop control
 - Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test; standard keys and speech-rejection bench tested on UV-PRO
 - Automatic phone receive-monitor mute during hunts and DTMF testing, without changing Android volume or interrupting received PCM decoding
+- Grouped settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Experimental tools are available separately via the flask icon in the app bar when idle.
 
 ## Build
 
@@ -59,4 +62,4 @@ Hold PTT until the command is complete, then release. Send each digit within fiv
 
 The operator reported successful DTMF control from two radios and verified the automatic monitor mute in 0.8.1. Bench test command execution and shutdown before use at a hunt.
 
-**Voice command acknowledgments (0.8.2):** Optional, enabled by default when DTMF is enabled. The selected voice speaks the station callsign and command result over RF. Replies are pre-generated while the hunt prepares, work with CW-only beacon ID, and wait for the channel to clear. The reply can precede the configured beacon start delay; replies do not count as completed beacon cycles. A response is skipped if it cannot begin within 15 seconds or fit before shutdown. A remote shutdown immediately prevents further beacon cycles and allows only its final reply; local STOP, scheduled shutdown and radio loss cancel all pending replies. Hardware retest required.
+**Voice command acknowledgments (0.8.2):** Optional, enabled by default when DTMF is enabled. The selected voice speaks the station callsign and command result over RF. Replies are pre-generated while the hunt prepares, work with CW-only beacon ID, and wait for the channel to clear. The reply can precede the configured beacon start delay; replies do not count as completed beacon cycles. A response is skipped if it cannot begin within 15 seconds or fit before shutdown. A remote shutdown immediately prevents further beacon cycles and allows only its final reply; local STOP, scheduled shutdown and radio loss cancel all pending replies. The operator reported successful voice acknowledgment testing on the UV-PRO.

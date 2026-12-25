@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'accessory_diagnostic_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -105,7 +104,7 @@ class _RadioDiagnosticScreenState extends State<RadioDiagnosticScreen> {
       _report.clear();
       _status = 'Connecting and discovering services (no TX)...';
     });
-    _log('Fox Beacon 0.8.2 - BLE diagnostic (automatic monitor)');
+    _log('Fox Beacon 0.8.3 - BLE diagnostic (automatic monitor)');
     _log('Device: ${_name(result)} (${device.remoteId.str})');
     _log('RSSI: ${result.rssi} dBm');
     _log(
@@ -271,18 +270,6 @@ class _RadioDiagnosticScreenState extends State<RadioDiagnosticScreen> {
           children: [
             const Text(
               'Experimental. No automatic PTT or radio programming. Use a dummy load for manual PTT. Close Odmaster before scanning.',
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AccessoryDiagnosticScreen(),
-                      ),
-                    ),
-              icon: const Icon(Icons.bluetooth_connected),
-              label: const Text('Accessory discovery test'),
             ),
             const SizedBox(height: 12),
             Text(_status),

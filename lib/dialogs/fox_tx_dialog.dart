@@ -9,7 +9,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/fox_hunt_screen.dart';
-import 'fox_dtmf_diagnostic.dart';
+import '../widgets/fox_settings_section.dart';
+import 'fox_experimental_screen.dart';
 import '../radio/fox_waveform.dart';
 import '../radio/fox_voice_profiles.dart';
 import '../radio/fox_timing_input.dart';
@@ -36,10 +37,10 @@ class FoxTxDialog extends StatefulWidget {
   /// Re-checks selected physical radio, connectivity, audio and transmit locks.
   final bool Function() ready;
   @override
-  State<FoxTxDialog> createState() => _FoxTxDialogState();
+  State<FoxTxDialog> createState() => FoxTxDialogState();
 }
 
-class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
+class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   static const _hunt = MethodChannel('org.foxbeacon.app/hunt');
   final _previewPlayer = AudioPlayer();
   bool _screenOff = true, _backgroundActive = false, _starting = false;
@@ -102,7 +103,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   DateTime? _lastRadioPoll;
   bool _single = false;
   int _count = 0;
-  String _status = 'Ready — bench test only';
+  String _status = 'Ready to configure hunt';
   DateTime? _next;
   Timer? _ticker;
   int _txSeconds = 30, _rxSeconds = 30;
@@ -1067,6 +1068,29 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     ),
   );
 
+  bool get canOpenDiagnostics =>
+      !_loading &&
+      !_running &&
+      !_starting &&
+      !_synthesizing &&
+      !_previewing &&
+      !_pending &&
+      !_submitting;
+
+  Future<void> openDiagnostics() async {
+    // Check again at tap time, even if the parent app bar has not rebuilt yet.
+    if (!mounted || !canOpenDiagnostics) return;
+    setState(() => _armed = false);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FoxExperimentalScreen(
+          deviceId: widget.ready() ? widget.deviceId : null,
+          radioConnected: true,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -1128,22 +1152,20 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    Text('Completed cycles: '),
+                    if (_count > 0) Text('Completed cycles: $_count'),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
+            const SizedBox(height: 10),
+            FoxSettingsSection(
+              title: 'Station ID & beacon sound',
               children: [
-                Expanded(
-                  flex: 2,
-                  child: _field('Callsign', _call, numeric: false),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<FoxSound>(
+                FoxSettingsPair(
+                  firstFlex: 2,
+                  secondFlex: 3,
+                  first: _field('Callsign', _call, numeric: false),
+                  second: DropdownButtonFormField<FoxSound>(
                     initialValue: _sound,
                     isExpanded: true,
                     decoration: const InputDecoration(
@@ -1179,356 +1201,358 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                         : (s) => setState(() => _sound = s!),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _running || _starting ? null : _preview,
-              icon: Icon(_previewing ? Icons.stop : Icons.volume_up),
-              label: Text(
-                _previewing ? 'Stop preview' : 'Preview siren (no TX)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: _field('TX seconds', _tx)),
-                const SizedBox(width: 10),
-                Expanded(child: _field('Standby seconds', _rx)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: _field('Start delay (s)', _delay)),
-                const SizedBox(width: 10),
-                Expanded(child: _field('Shutdown (min)', _duration)),
-              ],
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                'Whole minutes; 0 = continuous',
-                textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<_FoxIdMode>(
-              initialValue: _idMode,
-              decoration: const InputDecoration(
-                labelText: 'Station ID',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: _FoxIdMode.voice, child: Text('Voice')),
-                DropdownMenuItem(value: _FoxIdMode.cw, child: Text('CW')),
-                DropdownMenuItem(
-                  value: _FoxIdMode.both,
-                  child: Text('Voice + CW'),
-                ),
-              ],
-              onChanged: _running || _starting || _synthesizing
-                  ? null
-                  : (mode) => setState(() => _idMode = mode!),
-            ),
-            if (_idMode != _FoxIdMode.cw) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _message,
-                enabled: !_running && !_starting && !_synthesizing,
-                maxLength: 240,
-                minLines: 2,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: 'Optional voice announcement',
-                  hintText:
-                      'Example: Amateur radio transmitter hunt. Good luck!',
-                  helperText: 'Callsign added automatically. Blank = ID only.',
-                  helperMaxLines: 2,
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-            if (_voiceControls) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey(
-                        'voice:$_selectedVoice:${_installedVoices.length}:$_voicesLoading',
-                      ),
-                      initialValue: _selectedVoice,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Voice',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('System default'),
-                        ),
-                        if (_selectedVoice.isNotEmpty &&
-                            !_installedVoices.any(
-                              (v) => v.key == _selectedVoice,
-                            ))
-                          DropdownMenuItem(
-                            value: _selectedVoice,
-                            enabled: false,
-                            child: Text(
-                              _voicesLoading
-                                  ? 'Loading saved voice...'
-                                  : 'Saved voice unavailable',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ..._installedVoices.map(
-                          (v) => DropdownMenuItem(
-                            value: v.key,
-                            child: Text(
-                              v.label,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged:
-                          _running ||
-                              _starting ||
-                              _synthesizing ||
-                              _previewing ||
-                              _voicesLoading
-                          ? null
-                          : (v) {
-                              if (v != null) setState(() => _selectedVoice = v);
-                            },
-                    ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _running || _starting ? null : _preview,
+                  icon: Icon(_previewing ? Icons.stop : Icons.volume_up),
+                  label: Text(
+                    _previewing ? 'Stop preview' : 'Preview siren (no TX)',
                   ),
-                  IconButton(
-                    tooltip: 'Refresh installed voices',
-                    onPressed:
-                        _running ||
-                            _starting ||
-                            _synthesizing ||
-                            _previewing ||
-                            _voicesLoading
-                        ? null
-                        : _refreshVoices,
-                    icon: const Icon(Icons.refresh),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<_FoxIdMode>(
+                  initialValue: _idMode,
+                  decoration: const InputDecoration(
+                    labelText: 'ID mode',
+                    border: OutlineInputBorder(),
                   ),
-                ],
-              ),
-              if (_voicesLoading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 3),
-                  child: LinearProgressIndicator(),
-                ),
-              if (_voicesLoaded && _installedVoices.isEmpty)
-                const Text(
-                  'No offline voices found. Download a voice in Android text-to-speech settings.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed:
-                    _running || _starting || _synthesizing || _voicesLoading
-                    ? null
-                    : _previewVoice,
-                icon: Icon(_previewing ? Icons.stop : Icons.record_voice_over),
-                label: Text(
-                  _previewing ? 'Stop preview' : 'Preview voice (no TX)',
-                ),
-              ),
-              Row(
-                children: [
-                  const Text('Speech rate'),
-                  Expanded(
-                    child: Slider(
-                      value: _speechRate,
-                      min: 0.3,
-                      max: 0.7,
-                      divisions: 8,
-                      onChanged: _running || _starting
-                          ? null
-                          : (v) => setState(() => _speechRate = v),
+                  items: const [
+                    DropdownMenuItem(
+                      value: _FoxIdMode.voice,
+                      child: Text('Voice'),
                     ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  const Text('Voice pitch'),
-                  Expanded(
-                    child: Slider(
-                      value: _speechPitch,
-                      min: 0.7,
-                      max: 1.3,
-                      divisions: 6,
-                      onChanged: _running || _starting
-                          ? null
-                          : (v) => setState(() => _speechPitch = v),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (_idMode != _FoxIdMode.voice)
-              Row(
-                children: [
-                  Text('CW ID: $_wpm WPM'),
-                  Expanded(
-                    child: Slider(
-                      value: _wpm.toDouble(),
-                      min: 10,
-                      max: 20,
-                      divisions: 10,
-                      onChanged: _running || _starting
-                          ? null
-                          : (v) => setState(() => _wpm = v.round()),
-                    ),
-                  ),
-                ],
-              ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('DTMF remote control (experimental)'),
-              subtitle: const Text(
-                'Listen during standby or remote pause. Local STOP always disarms.',
-              ),
-              value: _remoteEnabled,
-              onChanged: _starting || _running
-                  ? null
-                  : (value) {
-                      setState(() => _remoteEnabled = value);
-                    },
-            ),
-            if (_remoteEnabled) ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Voice command acknowledgments'),
-                subtitle: const Text(
-                  'Speak the callsign and command result after the channel clears. Local STOP never replies.',
-                ),
-                value: _remoteVoiceAck,
-                onChanged: _starting || _running
-                    ? null
-                    : (value) => setState(() => _remoteVoiceAck = value),
-              ),
-              TextField(
-                controller: _remoteCode,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                maxLength: 8,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'DTMF access code (4–8 digits)',
-                  helperText:
-                      'Set your own code. DTMF can be heard and replayed.',
-                  helperMaxLines: 2,
-                ),
-              ),
-              const Text(
-                'Commands: *code*1# start/resume, *code*2# pause, *code*0# shutdown. Shutdown timer continues while paused.',
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed:
-                    !_starting &&
-                        _armed &&
-                        widget.ready() &&
-                        !_synthesizing &&
-                        !_previewing &&
-                        (!_voicesLoading || !_voiceControls)
-                    ? () => _start(false, remoteWait: true)
-                    : null,
-                icon: const Icon(Icons.hearing),
-                label: const Text('Arm and wait for remote start'),
-              ),
-            ],
-            OutlinedButton.icon(
-              onPressed:
-                  _running ||
-                      _starting ||
-                      _synthesizing ||
-                      _previewing ||
-                      _pending ||
-                      !widget.ready()
-                  ? null
-                  : () {
-                      setState(() => _armed = false);
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              FoxDtmfDiagnostic(deviceId: widget.deviceId),
-                        ),
-                      );
-                    },
-              icon: const Icon(Icons.dialpad),
-              label: const Text('DTMF receive test (experimental)'),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Continue with screen off'),
-              subtitle: const Text('Requires an active hunt notification.'),
-              value: _screenOff,
-              onChanged: _running || _starting
-                  ? null
-                  : (v) => setState(() => _screenOff = v),
-            ),
-            const SizedBox(height: 8),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
-                    ),
-                    const SizedBox(height: 12),
-                    Material(
-                      color: _armed
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: _armed
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outline,
-                          width: 2,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: CheckboxListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        checkboxScaleFactor: 1.6,
-                        title: const Text(
-                          'Radio setup confirmed - ready to transmit',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        value: _armed,
-                        onChanged: _running || _starting
-                            ? null
-                            : (v) => setState(() => _armed = v ?? false),
-                      ),
+                    DropdownMenuItem(value: _FoxIdMode.cw, child: Text('CW')),
+                    DropdownMenuItem(
+                      value: _FoxIdMode.both,
+                      child: Text('Voice + CW'),
                     ),
                   ],
+                  onChanged: _running || _starting || _synthesizing
+                      ? null
+                      : (mode) => setState(() => _idMode = mode!),
                 ),
-              ),
+                if (_idMode != _FoxIdMode.voice)
+                  Row(
+                    children: [
+                      Text('CW ID: $_wpm WPM'),
+                      Expanded(
+                        child: Slider(
+                          value: _wpm.toDouble(),
+                          min: 10,
+                          max: 20,
+                          divisions: 10,
+                          onChanged: _running || _starting
+                              ? null
+                              : (v) => setState(() => _wpm = v.round()),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
+            FoxSettingsSection(
+              title: 'Timers',
+              children: [
+                FoxSettingsPair(
+                  first: _field('TX (s)', _tx),
+                  second: _field('Standby (s)', _rx),
+                ),
+                const SizedBox(height: 12),
+                FoxSettingsPair(
+                  first: _field('Start delay (s)', _delay),
+                  second: _field('Shutdown (min)', _duration),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Whole minutes; 0 = continuous',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            if (_idMode != _FoxIdMode.cw)
+              FoxSettingsSection(
+                title: 'Message',
+                children: [
+                  TextField(
+                    controller: _message,
+                    enabled: !_running && !_starting && !_synthesizing,
+                    maxLength: 240,
+                    minLines: 2,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                      labelText: 'Optional voice announcement',
+                      hintText:
+                          'Example: Amateur radio transmitter hunt. Good luck!',
+                      helperText:
+                          'Callsign added automatically. Blank = ID only.',
+                      helperMaxLines: 2,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            if (_voiceControls)
+              FoxSettingsSection(
+                title: 'Voice',
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey(
+                            'voice:$_selectedVoice:${_installedVoices.length}:$_voicesLoading',
+                          ),
+                          initialValue: _selectedVoice,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Installed voice',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: '',
+                              child: Text('System default'),
+                            ),
+                            if (_selectedVoice.isNotEmpty &&
+                                !_installedVoices.any(
+                                  (v) => v.key == _selectedVoice,
+                                ))
+                              DropdownMenuItem(
+                                value: _selectedVoice,
+                                enabled: false,
+                                child: Text(
+                                  _voicesLoading
+                                      ? 'Loading saved voice...'
+                                      : 'Saved voice unavailable',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ..._installedVoices.map(
+                              (v) => DropdownMenuItem(
+                                value: v.key,
+                                child: Text(
+                                  v.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged:
+                              _running ||
+                                  _starting ||
+                                  _synthesizing ||
+                                  _previewing ||
+                                  _voicesLoading
+                              ? null
+                              : (v) {
+                                  if (v != null)
+                                    setState(() => _selectedVoice = v);
+                                },
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh installed voices',
+                        onPressed:
+                            _running ||
+                                _starting ||
+                                _synthesizing ||
+                                _previewing ||
+                                _voicesLoading
+                            ? null
+                            : _refreshVoices,
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  if (_voicesLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 3),
+                      child: LinearProgressIndicator(),
+                    ),
+                  if (_voicesLoaded && _installedVoices.isEmpty)
+                    const Text(
+                      'No offline voices found. Download a voice in Android text-to-speech settings.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed:
+                        _running || _starting || _synthesizing || _voicesLoading
+                        ? null
+                        : _previewVoice,
+                    icon: Icon(
+                      _previewing ? Icons.stop : Icons.record_voice_over,
+                    ),
+                    label: Text(
+                      _previewing ? 'Stop preview' : 'Preview voice (no TX)',
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      const Text('Speech rate'),
+                      Expanded(
+                        child: Slider(
+                          value: _speechRate,
+                          min: 0.3,
+                          max: 0.7,
+                          divisions: 8,
+                          label: _speechRate.toStringAsFixed(2),
+                          onChanged: _running || _starting
+                              ? null
+                              : (v) => setState(() => _speechRate = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Text('Voice pitch'),
+                      Expanded(
+                        child: Slider(
+                          value: _speechPitch,
+                          min: 0.7,
+                          max: 1.3,
+                          divisions: 6,
+                          label: _speechPitch.toStringAsFixed(2),
+                          onChanged: _running || _starting
+                              ? null
+                              : (v) => setState(() => _speechPitch = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            FoxSettingsSection(
+              title: 'DTMF remote control',
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Enable remote commands'),
+                  subtitle: const Text(
+                    'Listen during standby or remote pause. Local STOP always disarms.',
+                  ),
+                  value: _remoteEnabled,
+                  onChanged: _starting || _running
+                      ? null
+                      : (value) {
+                          setState(() => _remoteEnabled = value);
+                        },
+                ),
+                if (_remoteEnabled) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Voice command acknowledgments'),
+                    subtitle: const Text(
+                      'Speak the callsign and command result after the channel clears. Local STOP never replies.',
+                    ),
+                    value: _remoteVoiceAck,
+                    onChanged: _starting || _running
+                        ? null
+                        : (value) => setState(() => _remoteVoiceAck = value),
+                  ),
+                  TextField(
+                    controller: _remoteCode,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 8,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'DTMF access code (4–8 digits)',
+                      helperText:
+                          'Set your own code. DTMF can be heard and replayed.',
+                      helperMaxLines: 2,
+                    ),
+                  ),
+                  const Text(
+                    'Start / resume: *code*1#\nPause: *code*2#\nShutdown: *code*0#',
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Shutdown timer continues while paused.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+            FoxSettingsSection(
+              title: 'Hunt setup',
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Continue with screen off'),
+                  subtitle: const Text('Requires an active hunt notification.'),
+                  value: _screenOff,
+                  onChanged: _running || _starting
+                      ? null
+                      : (v) => setState(() => _screenOff = v),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
+                ),
+                const SizedBox(height: 12),
+                Material(
+                  color: _armed
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: _armed
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outline,
+                      width: 2,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    checkboxScaleFactor: 1.6,
+                    title: const Text(
+                      'Radio setup confirmed - ready to transmit',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    value: _armed,
+                    onChanged: _running || _starting
+                        ? null
+                        : (v) => setState(() => _armed = v ?? false),
+                  ),
+                ),
+                if (_remoteEnabled) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed:
+                        !_starting &&
+                            _armed &&
+                            widget.ready() &&
+                            !_synthesizing &&
+                            !_previewing &&
+                            (!_voicesLoading || !_voiceControls)
+                        ? () => _start(false, remoteWait: true)
+                        : null,
+                    icon: const Icon(Icons.hearing),
+                    label: const Text('Arm and wait for remote start'),
+                  ),
+                ],
+              ],
+            ),
+            if (!widget.standalone)
+              TextButton.icon(
+                onPressed: canOpenDiagnostics ? openDiagnostics : null,
+                icon: const Icon(Icons.science_outlined),
+                label: const Text('Experimental tools'),
+              ),
           ],
         ),
       ),

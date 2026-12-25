@@ -76,3 +76,11 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Disable acknowledgments and confirm legacy silent DTMF operation. Verify CW-only beacon ID can still use voice replies when enabled.
 - [ ] Wrong code, local STOP, disconnect, timer expiry: no new reply. Cancel a reply in progress using STOP.
 - [ ] Repeat with the screen off; confirm voice/siren level and monitor mute remain unchanged.
+
+## Grouped settings and experimental tools (0.8.3)
+
+- [ ] Verify all saved settings survive an APK update, categories are easy to scroll, and Save/Test/Start remain visible on small phones.
+- [ ] Verify CW-only, voice-only and both ID modes show the correct message and voice options; voice controls remain available for CW-only when DTMF voice acknowledgment is enabled.
+- [ ] Confirm radio setup, arm remote start below the confirmation, send commands and check normal timing and shutdown behavior.
+- [ ] Flask icon opens the experimental tools page while idle; opening it from settings clears the radio setup confirmation. It must not open during preparation, a hunt, preview, or TX.
+- [ ] When disconnected, BLE/accessory tests are available and DTMF receive test is disabled. Once a compatible radio with ready audio is connected, DTMF test is available and Bluetooth discovery tests require disconnecting first.

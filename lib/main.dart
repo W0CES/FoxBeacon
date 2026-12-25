@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dialogs/fox_tx_dialog.dart';
-import 'dialogs/radio_diagnostic_screen.dart';
+import 'dialogs/fox_experimental_screen.dart';
 import 'radio/radio_transport.dart';
 import 'services/bluetooth_service.dart';
 import 'services/data_broker.dart';
@@ -64,6 +64,7 @@ class _RadioHomeState extends State<RadioHome> {
   final _bluetooth = BluetoothService();
   final _broker = DataBrokerClient();
   final _devices = <DiscoveredDevice>[];
+  final _settingsKey = GlobalKey<FoxTxDialogState>();
   int? _id;
   String _radioName = '';
   String _status = 'Pair your radio in Android Bluetooth settings first.';
@@ -212,6 +213,10 @@ class _RadioHomeState extends State<RadioHome> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
+        const Text(
+          'Alpha development build. BTECH UV-PRO is the tested radio; other radio transports are experimental.',
+        ),
+        const SizedBox(height: 12),
         Text('Radio direction finding and amateur radio transmitter hunting.'),
         SizedBox(height: 12),
         Text(
@@ -226,6 +231,17 @@ class _RadioHomeState extends State<RadioHome> {
           'Built with radio transport adapted from HTCommander by Ylian Saint-Hilaire, licensed under Apache 2.0.',
         ),
       ],
+    );
+  }
+
+  Future<void> _showExperimental() async {
+    if (_busy) return;
+    if (_id != null) {
+      await _settingsKey.currentState?.openDiagnostics();
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const FoxExperimentalScreen()),
     );
   }
 
@@ -251,6 +267,16 @@ class _RadioHomeState extends State<RadioHome> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Experimental tools',
+            icon: const Icon(Icons.science_outlined),
+            onPressed:
+                !_busy &&
+                    (_id == null ||
+                        _settingsKey.currentState?.canOpenDiagnostics == true)
+                ? _showExperimental
+                : null,
+          ),
           IconButton(
             tooltip: 'About',
             icon: const Icon(Icons.info_outline),
@@ -290,7 +316,7 @@ class _RadioHomeState extends State<RadioHome> {
                   ),
                   Expanded(
                     child: FoxTxDialog(
-                      key: ValueKey(_id),
+                      key: _settingsKey,
                       deviceId: _id!,
                       ready: () => _ready && !_busy,
                       standalone: true,
@@ -342,17 +368,6 @@ class _RadioHomeState extends State<RadioHome> {
                     onPressed: _busy ? null : _scan,
                     icon: const Icon(Icons.bluetooth_searching),
                     label: Text(_busy ? 'Please wait…' : 'Find paired radios'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const RadioDiagnosticScreen(),
-                            ),
-                          ),
-                    icon: const Icon(Icons.science_outlined),
-                    label: const Text('TIDRADIO Bluetooth test (experimental)'),
                   ),
                   if (_busy)
                     const Padding(
