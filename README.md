@@ -4,7 +4,7 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.7.4 (build 25) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.0 (build 26) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 | Radio / interface | Status |
 | --- | --- |
@@ -21,7 +21,7 @@ Version 0.7.4 (build 25) is a development build, not a public release. The BTECH
 - Adjustable transmit, standby, initial delay and shutdown timers
 - Local saved settings and voice preview
 - Hunt status, countdown and stop control
-- Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test (no remote control yet)
+- Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test; standard keys and speech-rejection bench tested on UV-PRO
 
 ## Build
 
@@ -45,3 +45,15 @@ Use a suitable dummy load and independently monitor the radio during development
 Fox Beacon development: John Bowerman, W0CES.
 
 Based on [HTCommander](https://github.com/Ylianst/HTCommander), by Ylian Saint-Hilaire and contributors. The local upstream reference checkout is c225443e745a32ba865fd189820ff8967493219b. The original Apache-2.0 license is retained in LICENSE; third-party components retain their own license notices. See also NOTICE.md.
+
+## DTMF remote control (experimental)
+
+Disabled by default. Enter a 4–8 digit access code, confirm radio setup and either start a normal hunt or select Arm and wait for remote start. The app decodes radio RX audio during standby, initial delay and remote pause, not during transmit or a one-cycle test.
+
+- `*code*1#` — start/resume (the first remote start honors initial delay)
+- `*code*2#` — pause; keep listening
+- `*code*0#` — end and disarm; local rearming required
+
+Hold PTT until the command is complete, then release. Send each digit within five seconds of the last. The app waits for received audio to clear before keying. A configured shutdown limit continues during remote wait and pauses. Local STOP, loss of radio readiness and scheduled shutdown disarm remote control. The code is a local setting and is sent as audible tones, not secure authentication. Do not rely on it to protect against replay. Command acknowledgment is shown on-screen only.
+
+Bench test the new command execution and shutdown behavior before use at a hunt. Only the diagnostic decoding path has been physically verified so far.

@@ -14,6 +14,8 @@ import '../radio/fox_waveform.dart';
 import '../radio/fox_voice_profiles.dart';
 import '../radio/fox_timing_input.dart';
 import '../radio/fox_cycle_confirmation.dart';
+import '../radio/fox_dtmf_decoder.dart';
+import '../radio/fox_remote_parser.dart';
 import '../services/bluetooth_service.dart';
 import '../services/data_broker_client.dart';
 import '../services/tts_service.dart';
@@ -49,6 +51,14 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   final _rx = TextEditingController(text: '30');
   final _delay = TextEditingController(text: '0');
   final _duration = TextEditingController(text: '0');
+  final _remoteCode = TextEditingController();
+  bool _remoteEnabled = false, _remoteActive = false, _remotePaused = false;
+  bool _remoteWaiting = false, _remoteRxBurst = false;
+  int _remoteStartDelay = 0;
+  DateTime? _remoteLastRx, _remoteLastStatus;
+  final _remoteDecoder = FoxDtmfDecoder();
+  FoxRemoteParser? _remoteParser;
+  String? _remoteNotice;
   DateTime? _started, _ends, _txEnd;
   bool _loading = true;
   final _message = TextEditingController();
@@ -99,6 +109,18 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       name: 'HtStatus',
       callback: _radioTxStatus,
     );
+    _broker.subscribe(
+      deviceId: widget.deviceId,
+      name: 'AudioDataAvailable',
+      callback: _remoteAudio,
+    );
+    for (final event in ['AudioDataStart', 'AudioDataEnd']) {
+      _broker.subscribe(
+        deviceId: widget.deviceId,
+        name: event,
+        callback: _remoteBoundary,
+      );
+    }
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   }
 
@@ -112,6 +134,8 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       _delay.text = p.getString('fox.delay') ?? '0';
       _duration.text = p.getString('fox.duration') ?? '0';
       _screenOff = p.getBool('fox.screenOff') ?? true;
+      _remoteEnabled = p.getBool('fox.remoteEnabled') ?? false;
+      _remoteCode.text = p.getString('fox.remoteCode') ?? '';
       _message.text = p.getString('fox.message') ?? _message.text;
       _sound = FoxSound.values.firstWhere(
         (e) => e.name == p.getString('fox.sound'),
@@ -153,7 +177,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   Future<void> _save({bool notify = false}) async {
-    if (_readTiming() == null) return;
+    if (_readTiming() == null || !_validateRemote()) return;
     final p = await SharedPreferences.getInstance();
     await p.setString('fox.call', _call.text);
     await p.setString('fox.tx', _tx.text);
@@ -161,6 +185,8 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     await p.setString('fox.delay', _delay.text);
     await p.setString('fox.duration', _duration.text);
     await p.setBool('fox.screenOff', _screenOff);
+    await p.setBool('fox.remoteEnabled', _remoteEnabled);
+    await p.setString('fox.remoteCode', _remoteCode.text);
     await p.setString('fox.message', _message.text);
     await p.setString('fox.sound', _sound.name);
     await p.setString('fox.id', _idMode.name);
@@ -362,6 +388,12 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   void _radioTxStatus(int id, String name, Object? data) {
+    if (_remoteActive &&
+        data is Map &&
+        data['isInTx'] is bool &&
+        data['isInRx'] is bool) {
+      _remoteLastStatus = DateTime.now();
+    }
     if (!_running ||
         !_pending ||
         !mounted ||
@@ -399,6 +431,121 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     }
   }
 
+  bool _validateRemote() {
+    if (!_remoteEnabled || FoxRemoteParser.validCode(_remoteCode.text)) {
+      return true;
+    }
+    if (mounted) {
+      setState(() => _status = 'DTMF access code: enter 4-8 digits.');
+    }
+    return false;
+  }
+
+  bool get _remoteListening =>
+      _remoteActive && _running && !_starting && !_pending && widget.ready();
+
+  void _resetRemoteReceive() {
+    _remoteDecoder.reset();
+    _remoteParser?.reset();
+    _remoteRxBurst = false;
+    _remoteLastRx = null;
+  }
+
+  void _remoteBoundary(int id, String name, Object? data) {
+    if (!_remoteListening) return;
+    _remoteDecoder.reset();
+    if (data is! Map || data['transmit'] != false) {
+      _resetRemoteReceive();
+      return;
+    }
+    _remoteRxBurst = name == 'AudioDataStart';
+    _remoteLastRx = DateTime.now();
+  }
+
+  void _remoteAudio(int id, String name, Object? data) {
+    if (!_remoteListening || data is! Map) return;
+    if (data['transmit'] != false) {
+      _resetRemoteReceive();
+      return;
+    }
+    final bytes = data['data'];
+    if (bytes is! Uint8List) return;
+    final offset = data['offset'] is int ? data['offset'] as int : 0;
+    final length = data['length'] is int
+        ? data['length'] as int
+        : bytes.length - offset;
+    if (offset < 0 || length <= 0 || offset + length > bytes.length) {
+      _resetRemoteReceive();
+      return;
+    }
+    // A burst can already be in progress when listening begins.
+    _remoteLastRx = DateTime.now();
+    final digits = _remoteDecoder.addPcm(bytes, offset: offset, length: length);
+    for (final digit in digits) {
+      if (!_remoteListening) break;
+      final command = _remoteParser?.add(digit);
+      if (command != null) _remoteCommand(command);
+    }
+  }
+
+  void _remoteCommand(FoxRemoteCommand command) {
+    if (!_remoteListening) return;
+    final now = DateTime.now();
+    // A command cannot extend the scheduled shutdown or restart a stopped hunt.
+    if (_ends != null && !now.isBefore(_ends!)) {
+      _stop('Scheduled shutdown');
+      return;
+    }
+    switch (command) {
+      case FoxRemoteCommand.shutdown:
+        _stop('Stopped by DTMF');
+        break;
+      case FoxRemoteCommand.pause:
+        setState(() {
+          _remotePaused = true;
+          _next = null;
+          _status = _remoteWaiting
+              ? 'Waiting for remote start'
+              : 'Paused by DTMF';
+          _remoteNotice = 'Pause command accepted';
+        });
+        break;
+      case FoxRemoteCommand.resume:
+        if (!_remotePaused) return;
+        setState(() {
+          final delay = _remoteWaiting ? _remoteStartDelay : 0;
+          _remoteWaiting = false;
+          _remotePaused = false;
+          _next = now.add(Duration(seconds: delay));
+          _status = delay == 0 ? 'Standby' : 'Delayed start';
+          _remoteNotice = 'Start / resume command accepted';
+        });
+        break;
+    }
+  }
+
+  bool get _remoteChannelBusy {
+    if (!_remoteActive) return false;
+    if (_remoteParser?.hasPendingFrame == true) return true;
+    if (_remoteLastStatus == null ||
+        DateTime.now().difference(_remoteLastStatus!) >
+            const Duration(seconds: 4)) {
+      return true;
+    }
+    // Wait for radio RX and decoded audio to clear; lost receive boundaries
+    // fail closed rather than triggering an unexpected transmission.
+    final state = BluetoothService().radioInstance(widget.deviceId)?.htStatus;
+    if (state == null || state.isInRx || state.isInTx) return true;
+    if (_remoteLastRx != null &&
+        DateTime.now().difference(_remoteLastRx!) <
+            const Duration(seconds: 1)) {
+      return true;
+    }
+    // Don't key over a receive burst whose end marker hasn't arrived.
+    if (_remoteRxBurst) return true;
+    return false;
+  }
+
   void _tick() {
     if (!mounted || !_running) return;
     // During our own transmission the normal UI readiness guard may report
@@ -418,7 +565,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       _stop("Scheduled shutdown");
       return;
     }
-    if (_pending &&
+    if ((_pending || _remoteActive) &&
         (_lastRadioPoll == null ||
             now.difference(_lastRadioPoll!) >= const Duration(seconds: 1))) {
       _requestRadioStatus();
@@ -427,7 +574,12 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       _stop('Stopped — audio engine timeout');
       return;
     }
-    if (!_pending && _next != null && !now.isBefore(_next!)) {
+    if (!_pending &&
+        !_starting &&
+        !_remotePaused &&
+        _next != null &&
+        !now.isBefore(_next!) &&
+        !_remoteChannelBusy) {
       unawaited(_send());
     } else {
       setState(() {});
@@ -461,7 +613,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     return 'This is $spoken. ${_message.text.trim()}';
   }
 
-  Future<void> _start(bool once) async {
+  Future<void> _start(bool once, {bool remoteWait = false}) async {
     if (_loading ||
         !_armed ||
         !widget.ready() ||
@@ -471,12 +623,21 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         (_voicesLoading && _idMode != _FoxIdMode.cw))
       return;
     final timing = _readTiming();
-    if (timing == null) return;
+    if (timing == null || !_validateRemote()) return;
+    if (remoteWait && !_remoteEnabled) return;
     final generation = ++_generation;
     FocusScope.of(context).unfocus();
     setState(() {
       _starting = true;
       _single = once;
+      _remoteActive = !once && _remoteEnabled;
+      _remotePaused = remoteWait;
+      _remoteWaiting = remoteWait;
+      _remoteParser = _remoteActive ? FoxRemoteParser(_remoteCode.text) : null;
+      _resetRemoteReceive();
+      _remoteNotice = null;
+      _remoteLastStatus = null;
+      _remoteStartDelay = timing.delay;
       _count = 0;
       _started = null;
       _status = 'Preparing';
@@ -577,12 +738,20 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         _running = true;
         _single = once;
         _count = 0;
-        _next = DateTime.now().add(Duration(seconds: once ? 0 : delay));
-        _started = _next;
+        final now = DateTime.now();
+        _next = remoteWait
+            ? null
+            : now.add(Duration(seconds: once ? 0 : delay));
+        // An armed remote wait is bounded by shutdown just like an active hunt.
+        _started = _next ?? now;
         _ends = once || minutes == 0
             ? null
-            : _next!.add(Duration(minutes: minutes));
-        _status = once || delay == 0 ? 'Preparing' : 'Delayed start';
+            : _started!.add(Duration(minutes: minutes));
+        _status = remoteWait
+            ? 'Waiting for remote start'
+            : once || delay == 0
+            ? 'Preparing'
+            : 'Delayed start';
       });
     } catch (e) {
       if (mounted && generation == _generation) {
@@ -599,7 +768,14 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   Future<void> _send() async {
-    if (!_running || !widget.ready() || _pending || _submitting) return;
+    if (!_running ||
+        _starting ||
+        !widget.ready() ||
+        _pending ||
+        _submitting ||
+        _remotePaused ||
+        _remoteChannelBusy)
+      return;
     final generation = _generation;
     if (_backgroundActive) {
       _submitting = true;
@@ -611,6 +787,14 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         return;
       }
     }
+    // Remote pause or RX activity may have happened during the service check.
+    if (_remotePaused ||
+        _remoteChannelBusy ||
+        !_running ||
+        !_armed ||
+        _next == null ||
+        DateTime.now().isBefore(_next!))
+      return;
     // Leave time for the complete station ID and transport overhead.
     if (_ends != null &&
         DateTime.now()
@@ -635,6 +819,7 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         voicePcm: _voicePcm,
         includeCw: _idMode != _FoxIdMode.voice,
       );
+      _resetRemoteReceive();
       setState(() {
         _pending = true;
         _cycle = FoxCycleConfirmation();
@@ -660,6 +845,13 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     final endService = _backgroundActive || _starting;
     _backgroundActive = false;
     _running = false;
+    _remoteActive = false;
+    _remotePaused = false;
+    _remoteWaiting = false;
+    _resetRemoteReceive();
+    _remoteParser = null;
+    _remoteNotice = null;
+    _remoteLastStatus = null;
     _pending = false;
     _cycle = null;
     _lastRadioPoll = null;
@@ -692,7 +884,15 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     unawaited(_previewDone?.cancel() ?? Future<void>.value());
     unawaited(_previewPlayer.dispose());
     _broker.dispose();
-    for (final c in [_call, _tx, _rx, _delay, _duration, _message]) {
+    for (final c in [
+      _call,
+      _tx,
+      _rx,
+      _delay,
+      _duration,
+      _message,
+      _remoteCode,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -736,6 +936,17 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
               : _status == 'Standby'
               ? 'Next transmission in'
               : 'Starts in',
+          remoteStatus: _remoteActive
+              ? _remoteListening
+                    ? (_next != null &&
+                              !DateTime.now().isBefore(_next!) &&
+                              _remoteChannelBusy
+                          ? 'DTMF listening - waiting for clear channel'
+                          : 'DTMF listening')
+                    : 'DTMF waiting — not listening during TX/preparation'
+              : null,
+          remoteNotice: _remoteNotice,
+          paused: _remotePaused,
           onStop: () => _stop('Stopped by operator'),
         ),
       );
@@ -1018,6 +1229,51 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('DTMF remote control (experimental)'),
+              subtitle: const Text(
+                'Listen during standby or remote pause. Local STOP always disarms.',
+              ),
+              value: _remoteEnabled,
+              onChanged: _starting || _running
+                  ? null
+                  : (value) {
+                      setState(() => _remoteEnabled = value);
+                    },
+            ),
+            if (_remoteEnabled) ...[
+              TextField(
+                controller: _remoteCode,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 8,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'DTMF access code (4–8 digits)',
+                  helperText:
+                      'Set your own code. DTMF can be heard and replayed.',
+                  helperMaxLines: 2,
+                ),
+              ),
+              const Text(
+                'Commands: *code*1# start/resume, *code*2# pause, *code*0# shutdown. Shutdown timer continues while paused.',
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed:
+                    !_starting &&
+                        _armed &&
+                        widget.ready() &&
+                        !_synthesizing &&
+                        !_previewing &&
+                        (!_voicesLoading || _idMode == _FoxIdMode.cw)
+                    ? () => _start(false, remoteWait: true)
+                    : null,
+                icon: const Icon(Icons.hearing),
+                label: const Text('Arm and wait for remote start'),
+              ),
+            ],
             OutlinedButton.icon(
               onPressed:
                   _running ||

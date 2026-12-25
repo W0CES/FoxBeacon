@@ -47,3 +47,16 @@ Run a supervised bench session of 30–60 minutes and record actual phone and ra
 - [ ] No crashes, unintended RF cycles, or incomplete station ID in acceptance tests.
 
 The app remains an experimental Bluetooth-controller implementation. Android may end a process, and the background service is bound to the existing Flutter engine; do not claim guaranteed unattended operation or universal radio compatibility.
+
+## DTMF remote control (0.8.0 experimental)
+
+- [ ] With DTMF disabled, normal TX/standby remains unchanged.
+- [ ] Enter a new code and save; verify invalid or empty code cannot arm remote control.
+- [ ] Confirm radio setup and select Arm and wait for remote start. No RF until valid start.
+- [ ] Wrong code, normal speech, partial command, and expired sequence: no RF start.
+- [ ] Correct start sequence: begins only after PTT release and configured start delay.
+- [ ] During standby, pause; verify no RF for multiple normal cycles. Resume with start command.
+- [ ] During paused or waiting state, local STOP and remote shutdown both disarm; further DTMF start has no effect.
+- [ ] During remote pause/wait, configured shutdown still expires; no restart.
+- [ ] During a long receive burst or partially entered DTMF frame, no scheduled RF starts.
+- [ ] Disconnect radio while listening; reconnect does not rearm. Repeat with notifications/service disabled during a screen-off hunt.

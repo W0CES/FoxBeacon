@@ -16,10 +16,14 @@ class FoxHuntScreen extends StatelessWidget {
     required this.phaseDeadline,
     required this.phaseLabel,
     required this.onStop,
+    this.remoteStatus,
+    this.remoteNotice,
+    this.paused = false,
   });
 
   final String callsign, status, phaseLabel;
-  final bool isTest, radioKeyed;
+  final bool isTest, radioKeyed, paused;
+  final String? remoteStatus, remoteNotice;
   final int count;
   final DateTime now;
   final DateTime? started, shutdown, phaseDeadline;
@@ -113,6 +117,12 @@ class FoxHuntScreen extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        if (remoteStatus != null) ...[
+                          const SizedBox(height: 8),
+                          Text(remoteStatus!, textAlign: TextAlign.center),
+                          if (remoteNotice != null)
+                            Text(remoteNotice!, textAlign: TextAlign.center),
+                        ],
                         const SizedBox(height: 12),
                         if (phaseDeadline != null) ...[
                           Text(phaseLabel, textAlign: TextAlign.center),
@@ -131,6 +141,8 @@ class FoxHuntScreen extends StatelessWidget {
                           Text(
                             radioKeyed
                                 ? 'Awaiting radio confirmation'
+                                : paused
+                                ? 'Waiting for DTMF command'
                                 : 'Please wait',
                             textAlign: TextAlign.center,
                           ),
