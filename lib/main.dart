@@ -431,6 +431,12 @@ class _RadioHomeState extends State<RadioHome> {
                       fontStyle: FontStyle.italic,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Amateur Radio Transmitter Hunt Controller',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                   const SizedBox(height: 8),
                   Center(
                     child: Image.asset(

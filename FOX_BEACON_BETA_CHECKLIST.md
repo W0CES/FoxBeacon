@@ -120,3 +120,7 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Enable DTMF and collapse Hunt setup; remote arm remains accessible outside the section.
 - [ ] Reopen the app or reconnect without pressing Save after changing the collapsed layout; verify the exact mix of sections is restored, independently of Demo Mode.
 - [ ] Verify confirmation is unchecked after stopping or reconnecting; never restored from saved settings. Check that small screens / keyboard-open layouts remain scrollable.
+
+## Startup branding (0.8.9)
+
+- [ ] Verify FOX BEACON, the tagline, Amateur Radio Transmitter Hunt Controller, the static mascot and By W0CES display clearly on the startup screen.
