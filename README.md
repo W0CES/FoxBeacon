@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="ALPHA_TEST_GUIDE.md">Alpha tester guide</a> &middot;
+  <a href="#watch-fox-beacon-in-action">Watch demo</a> &middot;
   <a href="#screenshots">Screenshots</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#build">Build</a> &middot;
@@ -17,6 +18,15 @@
 </p>
 
 Fox Beacon turns an Android device and a compatible amateur radio into a configurable transmitter for fox hunts (amateur radio direction finding). It cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals. No radio? Try Demo Mode to explore the app without RF transmission.
+
+## Watch Fox Beacon in action
+
+<p align="center">
+  <a href="https://youtube.com/shorts/f5DKcfInwyo"><img src="docs/media/fox-beacon-demo-cover.jpg" alt="Watch the Fox Beacon Android app demo on YouTube Shorts" width="260" /></a>
+</p>
+<p align="center"><a href="https://youtube.com/shorts/f5DKcfInwyo"><strong>Watch the 93-second narrated demo on YouTube Shorts</strong></a></p>
+
+See hunt setup, the beacon sounds and station identification, simulated transmit and standby cycles, and DTMF shutdown with voice acknowledgment. Recorded in Demo Mode: no RF transmission was made.
 
 ## Screenshots
 
