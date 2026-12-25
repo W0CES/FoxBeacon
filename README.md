@@ -4,7 +4,7 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.8.1 (build 27) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.2 (build 28) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 | Radio / interface | Status |
 | --- | --- |
@@ -55,6 +55,8 @@ Disabled by default. Enter a 4–8 digit access code, confirm radio setup and ei
 - `*code*2#` — pause; keep listening
 - `*code*0#` — end and disarm; local rearming required
 
-Hold PTT until the command is complete, then release. Send each digit within five seconds of the last. The app waits for received audio to clear before keying. A configured shutdown limit continues during remote wait and pauses. Local STOP, loss of radio readiness and scheduled shutdown disarm remote control. The code is a local setting and is sent as audible tones, not secure authentication. Do not rely on it to protect against replay. Command acknowledgment is shown on-screen only.
+Hold PTT until the command is complete, then release. Send each digit within five seconds of the last. The app waits for received audio to clear before keying. A configured shutdown limit continues during remote wait and pauses. Local STOP, loss of radio readiness and scheduled shutdown disarm remote control. The code is a local setting and is sent as audible tones, not secure authentication. Do not rely on it to protect against replay. Command acknowledgment is shown on-screen and can optionally be spoken over RF.
 
-The operator reported successful DTMF control from two radios when the phone volume was muted on the preceding build. The automatic monitor mute in 0.8.1 still requires a hardware retest. Bench test command execution and shutdown before use at a hunt.
+The operator reported successful DTMF control from two radios and verified the automatic monitor mute in 0.8.1. Bench test command execution and shutdown before use at a hunt.
+
+**Voice command acknowledgments (0.8.2):** Optional, enabled by default when DTMF is enabled. The selected voice speaks the station callsign and command result over RF. Replies are pre-generated while the hunt prepares, work with CW-only beacon ID, and wait for the channel to clear. The reply can precede the configured beacon start delay; replies do not count as completed beacon cycles. A response is skipped if it cannot begin within 15 seconds or fit before shutdown. A remote shutdown immediately prevents further beacon cycles and allows only its final reply; local STOP, scheduled shutdown and radio loss cancel all pending replies. Hardware retest required.

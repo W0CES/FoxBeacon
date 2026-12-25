@@ -105,7 +105,7 @@ class _RadioDiagnosticScreenState extends State<RadioDiagnosticScreen> {
       _report.clear();
       _status = 'Connecting and discovering services (no TX)...';
     });
-    _log('Fox Beacon 0.8.1 - BLE diagnostic (automatic monitor)');
+    _log('Fox Beacon 0.8.2 - BLE diagnostic (automatic monitor)');
     _log('Device: ${_name(result)} (${device.remoteId.str})');
     _log('RSSI: ${result.rssi} dBm');
     _log(

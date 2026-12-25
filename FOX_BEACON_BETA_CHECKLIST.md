@@ -66,3 +66,13 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Leave Android media volume audible; verify no received audio plays on the phone during a hunt, remote wait/pause, or receive diagnostic.
 - [ ] Use two control radios to start, pause, resume, and disarm; confirm DTMF decoding and transmitted tones/voice remain correct.
 - [ ] Stop or disconnect; verify the previous monitor behavior is restored and Android volume is unchanged. Confirm voice/siren previews still work.
+
+## Voice command acknowledgments (0.8.2)
+
+- [ ] Enable DTMF, leave voice acknowledgments enabled, save and arm. Verify all three messages include the configured callsign and chosen voice.
+- [ ] Keep the sending radio keyed after a valid frame: no reply until released and clear; if held for 15 seconds the reply is skipped.
+- [ ] Start with a delay, pause and resume: verify replies do not count as beacon cycles, the configured first beacon delay is preserved, and pause returns to DTMF listening.
+- [ ] Shutdown: no further beacon cycles or accepted start commands, even while waiting to send the final reply; disarm after unkey or skip.
+- [ ] Disable acknowledgments and confirm legacy silent DTMF operation. Verify CW-only beacon ID can still use voice replies when enabled.
+- [ ] Wrong code, local STOP, disconnect, timer expiry: no new reply. Cancel a reply in progress using STOP.
+- [ ] Repeat with the screen off; confirm voice/siren level and monitor mute remain unchanged.
