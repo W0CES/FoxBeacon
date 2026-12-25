@@ -1,10 +1,12 @@
 # Fox Beacon
 
+*The fox is on the air.*
+
 An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES). Fox Beacon cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals.
 
 ## Current development
 
-Version 0.8.5 (build 31) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.8.6 (build 32) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
 
@@ -40,6 +42,8 @@ From the repository root:
 On the existing Windows development machine, run build-foxbeacon.cmd to build an APK with its version in the filename. The script currently expects Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust that path for another installation. The output is under build/app/outputs/flutter-apk/.
 
 The internal Dart package name remains htcommander for source compatibility. Local package dependencies are in third_party/ and sherpa_stubs/.
+
+The approved mascot launcher artwork is preserved in `tools/branding/fox_beacon_icon_source.png`. On Windows, `tools/update_fox_icons.ps1` regenerates the launcher and app icons from that source, including the adaptive Android icon.
 
 ## License and responsible use
 

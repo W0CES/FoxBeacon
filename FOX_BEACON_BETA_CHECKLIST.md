@@ -99,3 +99,9 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Fresh install or first upgrade to this version: no radio or demo screen before notice acknowledgment; the full notice scrolls on a small phone.
 - [ ] After acknowledging, restart the app: no repeat notice; full text remains in About.
 - [ ] Demo Mode remains usable without radio authorization; real radio Test, Start and remote arm require the updated unchecked-by-default radio confirmation.
+
+## Refreshed branding (0.8.6)
+
+- [ ] Home screen and app drawer use the approved fox holding the enlarged HT, including circular or squircle launcher masks.
+- [ ] App title bar and About icon match the launcher; the startup screen shows "The fox is on the air." and the existing W0CES credit.
+- [ ] The static startup mascot and animated hunt mascot are unchanged. Hunt notification remains recognizable as a monochrome fox silhouette.

@@ -422,6 +422,15 @@ class _RadioHomeState extends State<RadioHome> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'The fox is on the air.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: const Color(0xFFFFDFC0),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Center(
                     child: Image.asset(
