@@ -45,7 +45,7 @@ Select a screenshot to view it at full size.
 
 ## Current development
 
-Version 0.8.12 (build 38) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. VERO/VGC VR-N76 is an unverified compatibility candidate using the existing HTCommander Bluetooth transport. New radios need real-device RF keying and transmitted audio validation.
+Version 0.8.13 (build 39) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. VERO/VGC VR-N76 and VR-N7600 are unverified compatibility candidates using the existing HTCommander Bluetooth transport. New radios need real-device RF keying and transmitted audio validation.
 
 For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
 
@@ -53,6 +53,7 @@ For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for
 | --- | --- |
 | BTECH UV-PRO | Bench-tested with earlier Fox Beacon builds |
 | VERO/VGC VR-N76 | Existing Bluetooth Classic transport; expected compatible, awaiting Fox Beacon hardware tests |
+| VERO/VGC VR-N7600 (mobile) | Existing Bluetooth Classic transport; expected compatible, awaiting hardware tests. Manufacturer-rated 8/25/50 W; use suitable low power and duty cycle. |
 | TIDRADIO TD-H3 Plus | Experimental Bluetooth diagnostics; no verified automatic RF audio and PTT |
 | TIDRADIO TD-H9 | Experimental discovery; transmit support unverified |
 | Kenwood TH-D75A | Planned investigation |
