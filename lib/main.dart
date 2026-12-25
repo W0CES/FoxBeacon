@@ -254,7 +254,7 @@ class _RadioHomeState extends State<RadioHome> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Alpha development build. BTECH UV-PRO is the tested radio; other radio transports are experimental. Demo Mode works without a radio.',
+          'Alpha development build. BTECH UV-PRO is bench-tested. VERO/VGC VR-N76 is a compatible candidate using the same Bluetooth radio transport; Fox Beacon transmission has not yet been verified on it. Other radio transports remain experimental. Demo Mode works without a radio.',
         ),
         const SizedBox(height: 12),
         Text('Radio direction finding and amateur radio transmitter hunting.'),

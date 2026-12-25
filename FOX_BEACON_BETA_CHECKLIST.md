@@ -134,3 +134,12 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 
 - [ ] On all screen sizes, scroll to the bottom to reach the separate compact confirmation and remote-start button when enabled; neither stays pinned while scrolling. Save/Test/Start stay fixed.
 - [ ] Collapse all groups and verify confirmation remains independently accessible and not collapsed. Test, Start and remote arm still require authorization.
+
+
+## VERO/VGC VR-N76 compatibility (0.8.12)
+
+- [ ] Android pairing, vendor audio service discovery and normal radio connection.
+- [ ] Supervised dummy-load Test: key-up, tone and voice/CW ID heard on a separate receiver, complete unkey.
+- [ ] STOP during TX, disconnect and no unexpected restart.
+- [ ] RX PCM, DTMF control and voice acknowledgments; repeat timing, screen-off and saved-settings checks.
+- [ ] Record the radio firmware and phone/Android version; do not mark this model tested until the checks pass.

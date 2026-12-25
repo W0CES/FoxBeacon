@@ -1,12 +1,12 @@
 # Fox Beacon — alpha tester guide
 
-**Version 0.8.11 (build 37)** · Project creator: John Bowerman (W0CES)
+**Version 0.8.12 (build 38)** · Project creator: John Bowerman (W0CES)
 
-Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. Other radios are not yet supported for automatic beacon transmission; their development tools are on a separate Experimental tools page.
+Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. The VERO/VGC VR-N76 uses the existing HTCommander Bluetooth transport and is a candidate for normal beacon operation, pending hardware verification. Other radio transports remain experimental; their development tools are on a separate Experimental tools page.
 
 ## Getting started
 
-1. Install the versioned `FoxBeacon-0.8.11+37.apk` supplied by the project creator. This is an alpha development APK built in debug mode, not a Play Store release.
+1. Install the versioned `FoxBeacon-0.8.12+38.apk` supplied by the project creator. This is an alpha development APK built in debug mode, not a Play Store release.
 2. Read and acknowledge the license and responsible-use notice when opening Fox Beacon for the first time. No license is required for Demo Mode with no RF transmission. For Bluetooth operation, pair the radio in Android Bluetooth settings and select **Find paired radios**.
 3. Enter your station callsign, choose a sound and ID mode, and set the TX and standby timers. Optionally configure the message and voice. Save preserves settings on that phone.
 4. On the radio, select the test frequency, TX power and a suitable transmit timeout. Use a dummy load for bench testing and independently monitor the transmitter. Consider disabling automatic APRS position reports for a hunt.
@@ -33,6 +33,13 @@ On the startup screen, choose **Demo Mode (no radio required)**. Disconnect radi
 - DTMF remote commands during receive/standby, including a wrong code and ordinary speech. Use a second radio: `*code*1#` start/resume, `*code*2#` pause, `*code*0#` shutdown. Replace `code` with your own setting and release PTT after the command. Voice acknowledgments are optional.
 - Local STOP, remote shutdown, loss of radio connection and screen-off operation. Check that no further transmissions occur after a stop or disconnect. Test screen-off runs while supervised before considering field use.
 - Optional troubleshooting: the flask icon in the app bar opens Experimental tools when idle. Connect the supported radio for receive-only DTMF diagnostics; disconnect before Bluetooth discovery experiments.
+
+### With a VERO/VGC VR-N76 (compatibility testing)
+
+Pair it in Android Bluetooth settings, then use Find paired radios, just as for UV-PRO. The app checks for the vendor Bluetooth Classic audio service; no model-specific mode is needed. A matching service or Radio ready status is not proof of RF operation.
+
+- Begin with a supervised dummy-load test. Verify connection, audible beacon tones and complete voice/CW ID on a separate receiver, actual key-up and unkey, and STOP during a transmission.
+- If those checks pass, repeat the UV-PRO test cases above, including DTMF receive, voice acknowledgments, reconnect and screen-off behavior. Report firmware version, phone model and results before claiming compatibility.
 
 ## Send feedback
 
