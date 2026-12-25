@@ -24,6 +24,18 @@ import '../services/tts_service.dart';
 
 enum _FoxIdMode { voice, cw, both }
 
+enum _FoxSettingsGroup {
+  station('Station ID & beacon sound'),
+  timers('Timers'),
+  message('Message'),
+  voice('Voice'),
+  dtmf('DTMF remote control'),
+  setup('Hunt setup');
+
+  const _FoxSettingsGroup(this.title);
+  final String title;
+}
+
 class FoxTxDialog extends StatefulWidget {
   const FoxTxDialog({
     super.key,
@@ -55,6 +67,101 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   bool _demoReleasing = false;
   bool get _confirmed => widget.demo || _armed;
   String _pref(String name) => widget.demo ? 'fox.demo.$name' : 'fox.$name';
+  final _collapsedSections = <_FoxSettingsGroup>{};
+  final _sectionKeys = {
+    for (final group in _FoxSettingsGroup.values) group: GlobalKey(),
+  };
+  SharedPreferences? _layoutPrefs;
+
+  Iterable<_FoxSettingsGroup> get _visibleSections sync* {
+    yield _FoxSettingsGroup.station;
+    yield _FoxSettingsGroup.timers;
+    if (_idMode != _FoxIdMode.cw) yield _FoxSettingsGroup.message;
+    if (_voiceControls) yield _FoxSettingsGroup.voice;
+    yield _FoxSettingsGroup.dtmf;
+    yield _FoxSettingsGroup.setup;
+  }
+
+  bool get _allCollapsed => _visibleSections.every(_collapsedSections.contains);
+
+  Future<void> _saveSectionLayout() async {
+    try {
+      await _layoutPrefs?.setStringList(
+        _pref('collapsedSections'),
+        _collapsedSections.map((group) => group.name).toList(),
+      );
+    } catch (_) {
+      // A preference write failure must not block settings or a hunt.
+    }
+  }
+
+  void _setSectionExpanded(_FoxSettingsGroup group, bool expanded) {
+    if (!expanded) {
+      FocusScope.of(context).unfocus();
+      if (_previewing &&
+          (group == _FoxSettingsGroup.station ||
+              group == _FoxSettingsGroup.voice)) {
+        unawaited(_stopPreview());
+      }
+    }
+    setState(() {
+      if (expanded) {
+        _collapsedSections.remove(group);
+      } else {
+        _collapsedSections.add(group);
+      }
+    });
+    unawaited(_saveSectionLayout());
+  }
+
+  void _toggleAllSections() {
+    final expand = _allCollapsed;
+    FocusScope.of(context).unfocus();
+    if (!expand && _previewing) unawaited(_stopPreview());
+    setState(() {
+      if (expand) {
+        _collapsedSections.removeAll(_visibleSections);
+      } else {
+        _collapsedSections.addAll(_visibleSections);
+      }
+    });
+    unawaited(_saveSectionLayout());
+  }
+
+  Widget _section(
+    _FoxSettingsGroup group, {
+    required String summary,
+    required List<Widget> children,
+  }) => FoxSettingsSection(
+    key: _sectionKeys[group],
+    title: group.title,
+    expanded: !_collapsedSections.contains(group),
+    summary: summary,
+    onExpandedChanged: (expanded) => _setSectionExpanded(group, expanded),
+    children: children,
+  );
+
+  void _showSectionError(_FoxSettingsGroup group, String message) {
+    if (!mounted) return;
+    setState(() {
+      _status = message;
+      _collapsedSections.remove(group);
+    });
+    unawaited(_saveSectionLayout());
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _sectionKeys[group]?.currentContext;
+      if (mounted && target != null && !_running && !_starting) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 200),
+        );
+      }
+    });
+  }
+
   bool _screenOff = true, _backgroundActive = false, _starting = false;
   bool _heartbeatBusy = false, _submitting = false, _previewing = false;
   DateTime? _lastHeartbeat;
@@ -169,6 +276,14 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     try {
       final p = await SharedPreferences.getInstance();
       if (!mounted) return;
+      _layoutPrefs = p;
+      final collapsed =
+          p.getStringList(_pref('collapsedSections')) ?? const <String>[];
+      _collapsedSections.addAll(
+        _FoxSettingsGroup.values.where(
+          (group) => collapsed.contains(group.name),
+        ),
+      );
       _call.text =
           p.getString(_pref('call')) ?? (widget.demo ? 'N0CALL' : _call.text);
       _tx.text = p.getString(_pref('tx')) ?? '30';
@@ -216,7 +331,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         minutes: _duration.text,
       );
     } on FoxTimingInputException catch (e) {
-      if (mounted) setState(() => _status = e.message);
+      _showSectionError(_FoxSettingsGroup.timers, e.message);
       return null;
     }
   }
@@ -530,9 +645,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     if (!_remoteEnabled || FoxRemoteParser.validCode(_remoteCode.text)) {
       return true;
     }
-    if (mounted) {
-      setState(() => _status = 'DTMF access code: enter 4-8 digits.');
-    }
+    _showSectionError(
+      _FoxSettingsGroup.dtmf,
+      'DTMF access code: enter 4-8 digits.',
+    );
     return false;
   }
 
@@ -776,6 +892,12 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     final timing = _readTiming();
     if (timing == null || !_validateRemote()) return;
     if (remoteWait && !_remoteEnabled) return;
+    try {
+      _spokenCallsign();
+    } on ArgumentError catch (e) {
+      _showSectionError(_FoxSettingsGroup.station, e.message.toString());
+      return;
+    }
     final generation = ++_generation;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -1346,9 +1468,20 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            FoxSettingsSection(
-              title: 'Station ID & beacon sound',
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _toggleAllSections,
+                icon: Icon(
+                  _allCollapsed ? Icons.unfold_more : Icons.unfold_less,
+                ),
+                label: Text(_allCollapsed ? 'Expand all' : 'Collapse all'),
+              ),
+            ),
+            _section(
+              _FoxSettingsGroup.station,
+              summary:
+                  '${_call.text.trim().isEmpty ? 'No callsign entered' : _call.text.trim().toUpperCase()} • ${_sound.label}',
               children: [
                 FoxSettingsPair(
                   firstFlex: 2,
@@ -1439,8 +1572,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                   ),
               ],
             ),
-            FoxSettingsSection(
-              title: 'Timers',
+            _section(
+              _FoxSettingsGroup.timers,
+              summary:
+                  '${_tx.text}s TX / ${_rx.text}s standby • ${_delay.text}s delay • ${_duration.text == '0' ? 'Continuous' : '${_duration.text} min shutdown'}',
               children: [
                 FoxSettingsPair(
                   first: _field('TX (s)', _tx),
@@ -1462,8 +1597,11 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
               ],
             ),
             if (_idMode != _FoxIdMode.cw)
-              FoxSettingsSection(
-                title: 'Message',
+              _section(
+                _FoxSettingsGroup.message,
+                summary: _message.text.trim().isEmpty
+                    ? 'Station ID only'
+                    : _message.text.trim(),
                 children: [
                   TextField(
                     controller: _message,
@@ -1484,8 +1622,11 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 ],
               ),
             if (_voiceControls)
-              FoxSettingsSection(
-                title: 'Voice',
+              _section(
+                _FoxSettingsGroup.voice,
+                summary: _selectedVoice.isEmpty
+                    ? 'System default'
+                    : 'Custom installed voice',
                 children: [
                   Row(
                     children: [
@@ -1615,8 +1756,13 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-            FoxSettingsSection(
-              title: 'DTMF remote control',
+            _section(
+              _FoxSettingsGroup.dtmf,
+              summary: !_remoteEnabled
+                  ? 'Disabled'
+                  : _remoteVoiceAck
+                  ? 'Enabled • Voice acknowledgments on'
+                  : 'Enabled • Voice acknowledgments off',
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1667,8 +1813,13 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 ],
               ],
             ),
-            FoxSettingsSection(
-              title: 'Hunt setup',
+            _section(
+              _FoxSettingsGroup.setup,
+              summary: widget.demo
+                  ? 'Simulation • No radio TX'
+                  : _armed
+                  ? 'Radio setup confirmed'
+                  : 'Radio setup confirmation required',
               children: [
                 if (widget.demo)
                   const Text(

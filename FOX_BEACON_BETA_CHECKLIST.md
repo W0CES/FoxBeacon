@@ -105,3 +105,11 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Home screen and app drawer use the approved fox holding the enlarged HT, including circular or squircle launcher masks.
 - [ ] App title bar and About icon match the launcher; the startup screen shows "The fox is on the air." and the existing W0CES credit.
 - [ ] The static startup mascot and animated hunt mascot are unchanged. Hunt notification remains recognizable as a monochrome fox silhouette.
+
+## Collapsible settings (0.8.7)
+
+- [ ] Tap individual headings; controls disappear, summaries appear, and entered values survive collapse and expansion.
+- [ ] Collapse all / Expand all affects the visible sections. CW-only and voice-enabled conditional groups remain correct.
+- [ ] Layout survives a completed hunt, reconnect and relaunch, and is independent in Demo Mode.
+- [ ] Invalid timer input or DTMF code opens the proper section and shows an error; invalid callsign does so when attempting a hunt.
+- [ ] Collapsing a preview section stops local preview playback. Save/Test/Start remain visible, and radio authorization is still required.

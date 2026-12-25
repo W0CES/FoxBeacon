@@ -4,6 +4,63 @@ import 'package:htcommander/dialogs/fox_experimental_screen.dart';
 import 'package:htcommander/widgets/fox_settings_section.dart';
 
 void main() {
+  testWidgets('Settings sections collapse independently and show a summary', (
+    tester,
+  ) async {
+    final timerController = TextEditingController(text: '30');
+    addTearDown(timerController.dispose);
+    var timersExpanded = true;
+    var voiceExpanded = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ListView(
+              children: [
+                FoxSettingsSection(
+                  title: 'Timers',
+                  expanded: timersExpanded,
+                  summary: 'TX ${timerController.text}s',
+                  onExpandedChanged: (value) =>
+                      setState(() => timersExpanded = value),
+                  children: [
+                    TextField(
+                      controller: timerController,
+                      decoration: const InputDecoration(labelText: 'TX (s)'),
+                    ),
+                  ],
+                ),
+                FoxSettingsSection(
+                  title: 'Voice',
+                  expanded: voiceExpanded,
+                  summary: 'System default',
+                  onExpandedChanged: (value) =>
+                      setState(() => voiceExpanded = value),
+                  children: const [Text('Speech rate')],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '15');
+    await tester.tap(find.text('Timers'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('TX 15s'), findsOneWidget);
+    expect(find.text('Speech rate'), findsOneWidget);
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
+    expect(find.text('System default'), findsOneWidget);
+    expect(find.text('Speech rate'), findsNothing);
+    await tester.tap(find.text('Timers'));
+    await tester.pumpAndSettle();
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('System default'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Settings pair stays compact and stacks at narrow widths', (
     tester,
   ) async {
