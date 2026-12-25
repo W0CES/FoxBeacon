@@ -69,6 +69,7 @@ class _RadioHomeState extends State<RadioHome> {
   String _radioName = '';
   String _status = 'Pair your radio in Android Bluetooth settings first.';
   bool _busy = false;
+  bool _demo = false;
   Timer? _poll;
   @override
   void initState() {
@@ -214,7 +215,7 @@ class _RadioHomeState extends State<RadioHome> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Alpha development build. BTECH UV-PRO is the tested radio; other radio transports are experimental.',
+          'Alpha development build. BTECH UV-PRO is the tested radio; other radio transports are experimental. Demo Mode works without a radio.',
         ),
         const SizedBox(height: 12),
         Text('Radio direction finding and amateur radio transmitter hunting.'),
@@ -235,7 +236,7 @@ class _RadioHomeState extends State<RadioHome> {
   }
 
   Future<void> _showExperimental() async {
-    if (_busy) return;
+    if (_busy || _demo) return;
     if (_id != null) {
       await _settingsKey.currentState?.openDiagnostics();
       return;
@@ -272,6 +273,7 @@ class _RadioHomeState extends State<RadioHome> {
             icon: const Icon(Icons.science_outlined),
             onPressed:
                 !_busy &&
+                    !_demo &&
                     (_id == null ||
                         _settingsKey.currentState?.canOpenDiagnostics == true)
                 ? _showExperimental
@@ -285,7 +287,35 @@ class _RadioHomeState extends State<RadioHome> {
         ],
       ),
       body: SafeArea(
-        child: _id != null
+        child: _demo
+            ? Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.smartphone),
+                        title: const Text('Demo Mode'),
+                        subtitle: const Text('Simulation - no radio TX'),
+                        trailing: TextButton(
+                          onPressed:
+                              _settingsKey.currentState?.canExitDemo == true
+                              ? () {
+                                  if (_settingsKey.currentState?.canExitDemo ==
+                                      true) {
+                                    setState(() => _demo = false);
+                                  }
+                                }
+                              : null,
+                          child: const Text('Exit demo'),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(child: FoxTxDialog.demo(key: _settingsKey)),
+                ],
+              )
+            : _id != null
             ? Column(
                 children: [
                   Padding(
@@ -357,7 +387,7 @@ class _RadioHomeState extends State<RadioHome> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Connect your radio',
+                    'Choose your interface',
                     style: Theme.of(context).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
@@ -384,6 +414,25 @@ class _RadioHomeState extends State<RadioHome> {
                         onTap: _busy ? null : () => _connect(d),
                       ),
                     ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _demo = true),
+                    icon: const Icon(Icons.smartphone),
+                    label: const Text('Demo Mode (no radio required)'),
+                  ),
+                  const Text(
+                    'Explore a simulated hunt using device audio. Disconnect radio audio cables, Bluetooth radio audio and VOX equipment before playing.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  const ListTile(
+                    enabled: false,
+                    leading: Icon(Icons.headphones),
+                    title: Text('Analog audio interface'),
+                    subtitle: Text('Planned - not yet available'),
+                  ),
                   const SizedBox(height: 24),
                   Card(
                     margin: EdgeInsets.zero,

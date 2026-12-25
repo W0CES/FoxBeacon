@@ -30,7 +30,14 @@ class FoxTxDialog extends StatefulWidget {
     required this.deviceId,
     required this.ready,
     this.standalone = false,
-  });
+  }) : demo = false;
+  const FoxTxDialog.demo({super.key})
+    : deviceId = -1,
+      standalone = true,
+      demo = true,
+      ready = _demoReady;
+  static bool _demoReady() => true;
+  final bool demo;
   final int deviceId;
   final bool standalone;
 
@@ -43,6 +50,11 @@ class FoxTxDialog extends StatefulWidget {
 class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   static const _hunt = MethodChannel('org.foxbeacon.app/hunt');
   final _previewPlayer = AudioPlayer();
+  AudioPlayer? _demoPlayer;
+  StreamSubscription<void>? _demoDone;
+  bool _demoReleasing = false;
+  bool get _confirmed => widget.demo || _armed;
+  String _pref(String name) => widget.demo ? 'fox.demo.$name' : 'fox.$name';
   bool _screenOff = true, _backgroundActive = false, _starting = false;
   bool _heartbeatBusy = false, _submitting = false, _previewing = false;
   DateTime? _lastHeartbeat;
@@ -51,6 +63,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   bool _monitorMuted = false;
 
   void _setMonitorMute(bool muted) {
+    if (widget.demo) return;
     if (_monitorMuted == muted) return;
     _monitorMuted = muted;
     _broker.dispatch(
@@ -67,6 +80,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   final _delay = TextEditingController(text: '0');
   final _duration = TextEditingController(text: '0');
   final _remoteCode = TextEditingController();
+  final _demoCommand = TextEditingController();
   bool _remoteEnabled = false, _remoteActive = false, _remotePaused = false;
   bool _remoteVoiceAck = true;
   final _ackPcm = <FoxRemoteCommand, Uint8List>{};
@@ -114,35 +128,39 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    _hunt.setMethodCallHandler((call) async {
-      if (call.method == 'stopRequested' && mounted) {
-        _stop(call.arguments as String? ?? 'Stopped from notification');
-      }
-    });
+    if (!widget.demo) {
+      _hunt.setMethodCallHandler((call) async {
+        if (call.method == 'stopRequested' && mounted) {
+          _stop(call.arguments as String? ?? 'Stopped from notification');
+        }
+      });
+    }
     _previewDone = _previewPlayer.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _previewing = false);
     });
-    _broker.subscribe(
-      deviceId: widget.deviceId,
-      name: 'VoiceTransmitStateChanged',
-      callback: _txState,
-    );
-    _broker.subscribe(
-      deviceId: widget.deviceId,
-      name: 'HtStatus',
-      callback: _radioTxStatus,
-    );
-    _broker.subscribe(
-      deviceId: widget.deviceId,
-      name: 'AudioDataAvailable',
-      callback: _remoteAudio,
-    );
-    for (final event in ['AudioDataStart', 'AudioDataEnd']) {
+    if (!widget.demo) {
       _broker.subscribe(
         deviceId: widget.deviceId,
-        name: event,
-        callback: _remoteBoundary,
+        name: 'VoiceTransmitStateChanged',
+        callback: _txState,
       );
+      _broker.subscribe(
+        deviceId: widget.deviceId,
+        name: 'HtStatus',
+        callback: _radioTxStatus,
+      );
+      _broker.subscribe(
+        deviceId: widget.deviceId,
+        name: 'AudioDataAvailable',
+        callback: _remoteAudio,
+      );
+      for (final event in ['AudioDataStart', 'AudioDataEnd']) {
+        _broker.subscribe(
+          deviceId: widget.deviceId,
+          name: event,
+          callback: _remoteBoundary,
+        );
+      }
     }
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   }
@@ -151,36 +169,39 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     try {
       final p = await SharedPreferences.getInstance();
       if (!mounted) return;
-      _call.text = p.getString('fox.call') ?? _call.text;
-      _tx.text = p.getString('fox.tx') ?? '30';
-      _rx.text = p.getString('fox.rx') ?? '30';
-      _delay.text = p.getString('fox.delay') ?? '0';
-      _duration.text = p.getString('fox.duration') ?? '0';
-      _screenOff = p.getBool('fox.screenOff') ?? true;
-      _remoteEnabled = p.getBool('fox.remoteEnabled') ?? false;
-      _remoteVoiceAck = p.getBool('fox.remoteVoiceAck') ?? true;
-      _remoteCode.text = p.getString('fox.remoteCode') ?? '';
-      _message.text = p.getString('fox.message') ?? _message.text;
+      _call.text =
+          p.getString(_pref('call')) ?? (widget.demo ? 'N0CALL' : _call.text);
+      _tx.text = p.getString(_pref('tx')) ?? '30';
+      _rx.text = p.getString(_pref('rx')) ?? '30';
+      _delay.text = p.getString(_pref('delay')) ?? '0';
+      _duration.text = p.getString(_pref('duration')) ?? '0';
+      _screenOff = p.getBool(_pref('screenOff')) ?? true;
+      _remoteEnabled = p.getBool(_pref('remoteEnabled')) ?? false;
+      _remoteVoiceAck = p.getBool(_pref('remoteVoiceAck')) ?? true;
+      _remoteCode.text = p.getString(_pref('remoteCode')) ?? '';
+      _message.text = p.getString(_pref('message')) ?? _message.text;
       _sound = FoxSound.values.firstWhere(
-        (e) => e.name == p.getString('fox.sound'),
+        (e) => e.name == p.getString(_pref('sound')),
         orElse: () => FoxSound.hiLo,
       );
       _idMode = _FoxIdMode.values.firstWhere(
-        (e) => e.name == p.getString('fox.id'),
+        (e) => e.name == p.getString(_pref('id')),
         orElse: () => _FoxIdMode.voice,
       );
       _selectedVoice = FoxVoiceChoice.migrateSelection(
-        selected: p.getString('fox.selectedVoice'),
-        oldProfile: p.getString('fox.voiceProfile'),
-        oldMale: p.getString('fox.maleVoice'),
-        oldFemale: p.getString('fox.femaleVoice'),
+        selected: p.getString(_pref('selectedVoice')),
+        oldProfile: p.getString(_pref('voiceProfile')),
+        oldMale: p.getString(_pref('maleVoice')),
+        oldFemale: p.getString(_pref('femaleVoice')),
       );
       unawaited(_refreshVoices());
-      _speechRate = (p.getDouble('fox.rate') ?? 0.5).clamp(0.3, 0.7).toDouble();
-      _speechPitch = (p.getDouble('fox.pitch') ?? 1.0)
+      _speechRate = (p.getDouble(_pref('rate')) ?? 0.5)
+          .clamp(0.3, 0.7)
+          .toDouble();
+      _speechPitch = (p.getDouble(_pref('pitch')) ?? 1.0)
           .clamp(0.7, 1.3)
           .toDouble();
-      _wpm = (p.getInt('fox.wpm') ?? 15).clamp(10, 20).toInt();
+      _wpm = (p.getInt(_pref('wpm')) ?? 15).clamp(10, 20).toInt();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -202,23 +223,37 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
 
   Future<void> _save({bool notify = false}) async {
     if (_readTiming() == null || !_validateRemote()) return;
+    final strings = {
+      _pref('call'): _call.text,
+      _pref('tx'): _tx.text,
+      _pref('rx'): _rx.text,
+      _pref('delay'): _delay.text,
+      _pref('duration'): _duration.text,
+      _pref('remoteCode'): _remoteCode.text,
+      _pref('message'): _message.text,
+      _pref('sound'): _sound.name,
+      _pref('id'): _idMode.name,
+      _pref('selectedVoice'): _selectedVoice,
+    };
+    final bools = {
+      _pref('screenOff'): _screenOff,
+      _pref('remoteEnabled'): _remoteEnabled,
+      _pref('remoteVoiceAck'): _remoteVoiceAck,
+    };
+    final rate = _speechRate, pitch = _speechPitch, wpm = _wpm;
+    final rateKey = _pref('rate'),
+        pitchKey = _pref('pitch'),
+        wpmKey = _pref('wpm');
     final p = await SharedPreferences.getInstance();
-    await p.setString('fox.call', _call.text);
-    await p.setString('fox.tx', _tx.text);
-    await p.setString('fox.rx', _rx.text);
-    await p.setString('fox.delay', _delay.text);
-    await p.setString('fox.duration', _duration.text);
-    await p.setBool('fox.screenOff', _screenOff);
-    await p.setBool('fox.remoteEnabled', _remoteEnabled);
-    await p.setBool('fox.remoteVoiceAck', _remoteVoiceAck);
-    await p.setString('fox.remoteCode', _remoteCode.text);
-    await p.setString('fox.message', _message.text);
-    await p.setString('fox.sound', _sound.name);
-    await p.setString('fox.id', _idMode.name);
-    await p.setString('fox.selectedVoice', _selectedVoice);
-    await p.setDouble('fox.rate', _speechRate);
-    await p.setDouble('fox.pitch', _speechPitch);
-    await p.setInt('fox.wpm', _wpm);
+    for (final entry in strings.entries) {
+      await p.setString(entry.key, entry.value);
+    }
+    for (final entry in bools.entries) {
+      await p.setBool(entry.key, entry.value);
+    }
+    await p.setDouble(rateKey, rate);
+    await p.setDouble(pitchKey, pitch);
+    await p.setInt(wpmKey, wpm);
     if (notify && mounted) {
       setState(() => _status = 'Settings saved');
       ScaffoldMessenger.of(
@@ -230,7 +265,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   // Keep running only when the native connected-device service is confirmed.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_running &&
+    if ((_running || (widget.demo && _starting)) &&
         (state == AppLifecycleState.detached ||
             (!_backgroundActive && state != AppLifecycleState.resumed))) {
       _stop('Stopped - app lost foreground');
@@ -272,7 +307,12 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   Future<void> _previewVoice() async {
-    if (_running || _starting || _synthesizing || _voicesLoading) return;
+    if (_running ||
+        _starting ||
+        _demoReleasing ||
+        _synthesizing ||
+        _voicesLoading)
+      return;
     if (_previewing) {
       await _stopPreview();
       return;
@@ -323,7 +363,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   Future<void> _preview() async {
-    if (_running || _starting || _synthesizing) return;
+    if (_running || _starting || _demoReleasing || _synthesizing) return;
     if (_previewing) {
       await _stopPreview();
       return;
@@ -388,6 +428,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   }
 
   void _requestRadioStatus() {
+    if (widget.demo) return;
     _lastRadioPoll = DateTime.now();
     BluetoothService().radioInstance(widget.deviceId)?.requestFoxHtStatus();
   }
@@ -446,6 +487,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       });
     }
     if (!cycle.complete) return;
+    _completeJob();
+  }
+
+  void _completeJob() {
     _pending = false;
     _cycle = null;
     _watchdog = null;
@@ -614,6 +659,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
 
   bool get _remoteChannelBusy {
     if (!_remoteActive) return false;
+    if (widget.demo) return false;
     if (_remoteParser?.hasPendingFrame == true) return true;
     if (_remoteLastStatus == null ||
         DateTime.now().difference(_remoteLastStatus!) >
@@ -717,7 +763,8 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
 
   Future<void> _start(bool once, {bool remoteWait = false}) async {
     if (_loading ||
-        !_armed ||
+        !_confirmed ||
+        _demoReleasing ||
         !widget.ready() ||
         _synthesizing ||
         _starting ||
@@ -732,6 +779,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     final generation = ++_generation;
     FocusScope.of(context).unfocus();
     setState(() {
+      if (widget.demo) _armed = true;
       _starting = true;
       _single = once;
       _remoteActive = !once && _remoteEnabled;
@@ -762,7 +810,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       await _stopPreview();
       if (!mounted || generation != _generation || !widget.ready()) return;
       _setMonitorMute(true);
-      if (_screenOff) {
+      if (_screenOff && !widget.demo) {
         // Notification permission is requested before the hunt is armed/running.
         final permission = await Permission.notification.request();
         if (!mounted || generation != _generation) return;
@@ -906,6 +954,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   Future<void> _send() async {
     if (!_running ||
         _starting ||
+        _demoReleasing ||
         !widget.ready() ||
         _pending ||
         _submitting ||
@@ -924,7 +973,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       }
     }
     // Remote pause or RX activity may have happened during the service check.
-    if (_remoteChannelBusy || !_running || !_armed || _pending) return;
+    if (_remoteChannelBusy || !_running || !_confirmed || _pending) return;
     final ack = _ackQueued;
     final now = DateTime.now();
     if (_ends != null && !now.isBefore(_ends!)) {
@@ -948,12 +997,14 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       return;
     }
     try {
-      final radioState = BluetoothService()
-          .radioInstance(widget.deviceId)
-          ?.htStatus;
-      if (radioState == null || radioState.isInTx) {
-        _stop('Stopped - radio TX state unavailable or already transmitting');
-        return;
+      if (!widget.demo) {
+        final radioState = BluetoothService()
+            .radioInstance(widget.deviceId)
+            ?.htStatus;
+        if (radioState == null || radioState.isInTx) {
+          _stop('Stopped - radio TX state unavailable or already transmitting');
+          return;
+        }
       }
       final pcm =
           reply ??
@@ -979,6 +1030,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
             : 'Preparing voice acknowledgment';
         _watchdog = DateTime.now().add(Duration(seconds: _jobSeconds + 25));
       });
+      if (widget.demo) {
+        await _playDemo(pcm, generation);
+        return;
+      }
       _broker.dispatch(
         deviceId: widget.deviceId,
         name: 'TransmitVoicePCM',
@@ -986,7 +1041,91 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         store: false,
       );
     } catch (e) {
-      _stop('Stopped — $e');
+      if (mounted && generation == _generation) _stop('Stopped - $e');
+    }
+  }
+
+  Future<void> _playDemo(Uint8List pcm, int generation) async {
+    final player = AudioPlayer();
+    _demoPlayer = player;
+    _demoDone = player.onPlayerComplete.listen((_) {
+      if (!mounted ||
+          generation != _generation ||
+          _demoPlayer != player ||
+          !_pending) {
+        return;
+      }
+      _releaseDemo();
+      _completeJob();
+    });
+    await player.play(
+      BytesSource(FoxVoiceChoice.previewWav(pcm)),
+      volume: 0.65,
+    );
+    if (!mounted || generation != _generation || _demoPlayer != player) return;
+    setState(() {
+      _cycle?.engineState(true);
+      _cycle?.radioState(true);
+      _txEnd = DateTime.now().add(
+        Duration(
+          milliseconds: (pcm.length * 1000 / (FoxWaveform.sampleRate * 2))
+              .ceil(),
+        ),
+      );
+      _status = _ackSending == null
+          ? 'Simulated transmission'
+          : 'Simulated acknowledgment';
+    });
+  }
+
+  void _releaseDemo() {
+    final player = _demoPlayer;
+    if (player == null) return;
+    _demoPlayer = null;
+    _demoReleasing = true;
+    final subscription = _demoDone;
+    _demoDone = null;
+    unawaited(() async {
+      try {
+        // Stop changes the requested player state before any pending play
+        // can resume. Disposal also releases the native player.
+        await player.stop();
+      } catch (_) {
+        /* attempt disposal even if stop failed */
+      }
+      try {
+        await subscription?.cancel();
+        await player.dispose();
+      } catch (_) {
+        /* local audio already released */
+      } finally {
+        _demoReleasing = false;
+        if (mounted) setState(() {});
+      }
+    }());
+  }
+
+  void _simulateCommand(String input) {
+    if (!widget.demo ||
+        !_remoteListening ||
+        _shutdownAcknowledgment ||
+        _ackQueued != null) {
+      return;
+    }
+    final parser = _remoteParser;
+    if (parser == null) return;
+    parser.reset();
+    FoxRemoteCommand? command;
+    for (final digit in input.trim().split('')) {
+      final result = parser.add(digit);
+      if (result != null) command = result;
+    }
+    parser.reset();
+    _demoCommand.clear();
+    if (command != null) {
+      _remoteCommand(command);
+    } else {
+      setState(() => _remoteNotice = 'No valid command decoded');
     }
   }
 
@@ -1016,7 +1155,10 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     _voicePcm = null;
     _armed = false;
     _status = reason;
-    if (cancel) {
+    if (widget.demo) {
+      if (refresh && mounted) _demoCommand.clear();
+      _releaseDemo();
+    } else if (cancel) {
       _broker.dispatch(
         deviceId: widget.deviceId,
         name: 'CancelVoiceTransmit',
@@ -1025,7 +1167,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       );
     }
     _setMonitorMute(false);
-    if (endService) unawaited(_endService());
+    if (endService && !widget.demo) unawaited(_endService());
     if (refresh && mounted) setState(() {});
   }
 
@@ -1035,7 +1177,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _previewGeneration++;
-    _hunt.setMethodCallHandler(null);
+    if (!widget.demo) _hunt.setMethodCallHandler(null);
     unawaited(_previewDone?.cancel() ?? Future<void>.value());
     unawaited(_previewPlayer.dispose());
     _broker.dispose();
@@ -1047,6 +1189,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       _duration,
       _message,
       _remoteCode,
+      _demoCommand,
     ]) {
       c.dispose();
     }
@@ -1069,9 +1212,21 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   );
 
   bool get canOpenDiagnostics =>
+      !widget.demo &&
       !_loading &&
       !_running &&
       !_starting &&
+      !_synthesizing &&
+      !_previewing &&
+      !_pending &&
+      !_submitting;
+
+  bool get canExitDemo =>
+      widget.demo &&
+      !_loading &&
+      !_running &&
+      !_starting &&
+      !_demoReleasing &&
       !_synthesizing &&
       !_previewing &&
       !_pending &&
@@ -1110,7 +1265,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
               _txEnd ??
               (_ackQueued != null || _ackSending != null ? null : _next),
           phaseLabel: _txEnd != null
-              ? 'TX timer (planned)'
+              ? (widget.demo ? 'Audio remaining' : 'TX timer (planned)')
               : _status == 'Delayed start'
               ? 'Starts in'
               : _status == 'Standby'
@@ -1126,11 +1281,45 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                               !DateTime.now().isBefore(_next!) &&
                               _remoteChannelBusy
                           ? 'DTMF listening - waiting for clear channel'
-                          : 'DTMF listening')
+                          : (widget.demo
+                                ? 'Simulated DTMF input ready'
+                                : 'DTMF listening'))
                     : 'DTMF waiting — not listening during TX/preparation'
               : null,
           remoteNotice: _remoteNotice,
           paused: _remotePaused,
+          demo: widget.demo,
+          demoControls: widget.demo && _remoteActive
+              ? Column(
+                  children: [
+                    TextField(
+                      controller: _demoCommand,
+                      enabled:
+                          _remoteListening &&
+                          !_shutdownAcknowledgment &&
+                          _ackQueued == null,
+                      keyboardType: TextInputType.visiblePassword,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9*#]')),
+                      ],
+                      maxLength: 12,
+                      decoration: const InputDecoration(
+                        labelText: 'Simulated DTMF command',
+                        hintText: '*code*1#',
+                      ),
+                    ),
+                    OutlinedButton(
+                      onPressed:
+                          _remoteListening &&
+                              !_shutdownAcknowledgment &&
+                              _ackQueued == null
+                          ? () => _simulateCommand(_demoCommand.text)
+                          : null,
+                      child: const Text('Send simulated command'),
+                    ),
+                  ],
+                )
+              : null,
           onStop: () => _stop('Stopped by operator'),
         ),
       );
@@ -1481,60 +1670,69 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
             FoxSettingsSection(
               title: 'Hunt setup',
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Continue with screen off'),
-                  subtitle: const Text('Requires an active hunt notification.'),
-                  value: _screenOff,
-                  onChanged: _running || _starting
-                      ? null
-                      : (v) => setState(() => _screenOff = v),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
-                ),
-                const SizedBox(height: 12),
-                Material(
-                  color: _armed
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _armed
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.outline,
-                      width: 2,
+                if (widget.demo)
+                  const Text(
+                    'Demo plays audio on your device without radio control. Disconnect external radio audio cables or VOX equipment. Keep the screen on. Demo settings are saved separately.',
+                  )
+                else ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Continue with screen off'),
+                    subtitle: const Text(
+                      'Requires an active hunt notification.',
                     ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: CheckboxListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    checkboxScaleFactor: 1.6,
-                    title: const Text(
-                      'Radio setup confirmed - ready to transmit',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    value: _armed,
+                    value: _screenOff,
                     onChanged: _running || _starting
                         ? null
-                        : (v) => setState(() => _armed = v ?? false),
+                        : (v) => setState(() => _screenOff = v),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Set the radio TX timeout as a backup. Fox Beacon stops on radio disconnect.',
+                  ),
+                  const SizedBox(height: 12),
+                  Material(
+                    color: _armed
+                        ? Theme.of(context).colorScheme.primaryContainer
+                        : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: _armed
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
+                        width: 2,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: CheckboxListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      checkboxScaleFactor: 1.6,
+                      title: const Text(
+                        'Radio setup confirmed - ready to transmit',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      value: _armed,
+                      onChanged: _running || _starting
+                          ? null
+                          : (v) => setState(() => _armed = v ?? false),
+                    ),
+                  ),
+                ],
                 if (_remoteEnabled) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed:
                         !_starting &&
-                            _armed &&
+                            !_demoReleasing &&
+                            _confirmed &&
                             widget.ready() &&
                             !_synthesizing &&
                             !_previewing &&
@@ -1542,7 +1740,11 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                         ? () => _start(false, remoteWait: true)
                         : null,
                     icon: const Icon(Icons.hearing),
-                    label: const Text('Arm and wait for remote start'),
+                    label: Text(
+                      widget.demo
+                          ? 'Simulate remote start'
+                          : 'Arm and wait for remote start',
+                    ),
                   ),
                 ],
               ],
@@ -1565,7 +1767,8 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       OutlinedButton(
         onPressed:
             !_starting &&
-                _armed &&
+                !_demoReleasing &&
+                _confirmed &&
                 widget.ready() &&
                 !_synthesizing &&
                 !_previewing &&
@@ -1577,7 +1780,8 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
       FilledButton(
         onPressed:
             !_starting &&
-                _armed &&
+                !_demoReleasing &&
+                _confirmed &&
                 widget.ready() &&
                 !_synthesizing &&
                 !_previewing &&

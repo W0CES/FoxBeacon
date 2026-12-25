@@ -1,18 +1,30 @@
 # Fox Beacon — alpha tester guide
 
-**Version 0.8.3 (build 29)** · Project creator: John Bowerman (W0CES)
+**Version 0.8.4 (build 30)** · Project creator: John Bowerman (W0CES)
 
 Thank you for helping test Fox Beacon, an Android controller for amateur-radio transmitter hunts. The BTECH UV-PRO is the current tested radio. Other radios are not yet supported for automatic beacon transmission; their development tools are on a separate Experimental tools page.
 
 ## Getting started
 
-1. Install the versioned `FoxBeacon-0.8.3+29-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
+1. Install the versioned `FoxBeacon-0.8.4+30-debug.apk` supplied by the project creator. This is an alpha development APK, not a Play Store release.
 2. Pair the radio in Android Bluetooth settings, then open Fox Beacon and select **Find paired radios**.
 3. Enter your station callsign, choose a sound and ID mode, and set the TX and standby timers. Optionally configure the message and voice. Save preserves settings on that phone.
 4. On the radio, select the test frequency, TX power and a suitable transmit timeout. Use a dummy load for bench testing and independently monitor the transmitter. Consider disabling automatic APRS position reports for a hunt.
 5. Confirm radio setup, then use **Test** for one cycle or **Start** for a hunt. STOP must end the hunt. If you enable DTMF, the **Arm and wait for remote start** button is below the radio setup confirmation.
 
 ## What to test
+
+### Without a radio (Demo Mode)
+
+On the startup screen, choose **Demo Mode (no radio required)**. Disconnect radio audio cables, Bluetooth radio audio endpoints and external VOX equipment; Android may route local playback to an external device. Use ordinary phone audio at a comfortable volume.
+
+- Demo Mode starts with the example callsign N0CALL and saves settings separately from the real radio configuration.
+- Try siren and voice previews, CW, voice and combined IDs, timer validation, single-cycle **Test**, continuous **Start**, start delay, shutdown and STOP. The same beacon waveform plays locally; no radio commands are issued.
+- Enable DTMF, choose an access code, optionally enable voice acknowledgments, and select **Simulate remote start**. Enter a complete command (e.g. `*1234*1#` if your demo code is 1234) in the simulated DTMF field and press Send. Try pause, resume, wrong code and shutdown; commands are unavailable during playback. This tests the command parser and hunt behavior, not RF reception or tone decoding.
+- Keep the app in the foreground. Screen-off behavior, actual RF audio/PTT, disconnect behavior and DTMF reception require a real supported radio.
+- Stop a running hunt before selecting **Exit demo**. Verify that returning to Bluetooth mode does not change your actual saved settings.
+
+### With a UV-PRO
 
 - Pair/connect/reconnect, transmitter keying and audible tones.
 - Voice ID, CW ID, both, message, volume and previews without TX.
@@ -30,7 +42,8 @@ Report only the details you are comfortable sharing. Never include your DTMF acc
 Fox Beacon version/build (shown in About):
 Phone model:
 Android version:
-Radio model and firmware:
+Interface (Demo Mode or Bluetooth):
+Radio model and firmware (if applicable):
 What I was testing:
 Steps to reproduce:
 Expected behavior:

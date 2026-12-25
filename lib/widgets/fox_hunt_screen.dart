@@ -19,10 +19,14 @@ class FoxHuntScreen extends StatelessWidget {
     this.remoteStatus,
     this.remoteNotice,
     this.paused = false,
+    this.demo = false,
+    this.demoControls,
   });
 
   final String callsign, status, phaseLabel;
   final bool isTest, radioKeyed, paused;
+  final bool demo;
+  final Widget? demoControls;
   final String? remoteStatus, remoteNotice;
   final int count;
   final DateTime now;
@@ -80,7 +84,11 @@ class FoxHuntScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  isTest ? 'Test transmission' : 'Hunt active',
+                  demo
+                      ? (isTest ? 'Simulated test' : 'Simulated hunt')
+                      : isTest
+                      ? 'Test transmission'
+                      : 'Hunt active',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium,
                 ),
@@ -96,7 +104,7 @@ class FoxHuntScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Phone RX monitor muted',
+                  demo ? 'SIMULATION - NO RADIO TX' : 'Phone RX monitor muted',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall,
                 ),
@@ -146,7 +154,9 @@ class FoxHuntScreen extends StatelessWidget {
                         ] else
                           Text(
                             radioKeyed
-                                ? 'Awaiting radio confirmation'
+                                ? (demo
+                                      ? 'Playing local audio'
+                                      : 'Awaiting radio confirmation')
                                 : paused
                                 ? 'Waiting for DTMF command'
                                 : 'Please wait',
@@ -156,6 +166,10 @@ class FoxHuntScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (demoControls != null) ...[
+                  const SizedBox(height: 12),
+                  demoControls!,
+                ],
                 const SizedBox(height: 12),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

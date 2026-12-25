@@ -84,3 +84,12 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] Confirm radio setup, arm remote start below the confirmation, send commands and check normal timing and shutdown behavior.
 - [ ] Flask icon opens the experimental tools page while idle; opening it from settings clears the radio setup confirmation. It must not open during preparation, a hunt, preview, or TX.
 - [ ] When disconnected, BLE/accessory tests are available and DTMF receive test is disabled. Once a compatible radio with ready audio is connected, DTMF test is available and Bluetooth discovery tests require disconnecting first.
+
+## Demo Mode (0.8.4)
+
+- [ ] Enter with Bluetooth off and no radio paired; no connection or notification permission required.
+- [ ] Try CW and voice IDs, previews, one complete test, timed cycles and STOP during playback.
+- [ ] Try remote wait, incorrect code, valid resume/pause/shutdown, and optional spoken acknowledgments.
+- [ ] Verify no radio commands, no underlying radio connection, and distinct demo and live saved settings.
+- [ ] Verify backgrounding/screen lock stops demo playback, and exit/re-entry works.
+- [ ] Regression test real UV-PRO connection and hunt with DTMF and screen-off operation.
