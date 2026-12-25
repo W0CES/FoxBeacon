@@ -4,7 +4,7 @@ An Android amateur-radio fox-hunt transmitter controller by John Bowerman (W0CES
 
 ## Current development
 
-Version 0.7.3 (build 24) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
+Version 0.7.4 (build 25) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. New radio transports are experimental until both RF keying and transmitted audio have been verified.
 
 | Radio / interface | Status |
 | --- | --- |
@@ -21,7 +21,7 @@ Version 0.7.3 (build 24) is a development build, not a public release. The BTECH
 - Adjustable transmit, standby, initial delay and shutdown timers
 - Local saved settings and voice preview
 - Hunt status, countdown and stop control
-- Experimental Bluetooth diagnostics
+- Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test (no remote control yet)
 
 ## Build
 

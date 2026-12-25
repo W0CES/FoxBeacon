@@ -9,6 +9,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/fox_hunt_screen.dart';
+import 'fox_dtmf_diagnostic.dart';
 import '../radio/fox_waveform.dart';
 import '../radio/fox_voice_profiles.dart';
 import '../radio/fox_timing_input.dart';
@@ -1017,6 +1018,27 @@ class _FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+            OutlinedButton.icon(
+              onPressed:
+                  _running ||
+                      _starting ||
+                      _synthesizing ||
+                      _previewing ||
+                      _pending ||
+                      !widget.ready()
+                  ? null
+                  : () {
+                      setState(() => _armed = false);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              FoxDtmfDiagnostic(deviceId: widget.deviceId),
+                        ),
+                      );
+                    },
+              icon: const Icon(Icons.dialpad),
+              label: const Text('DTMF receive test (experimental)'),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Continue with screen off'),

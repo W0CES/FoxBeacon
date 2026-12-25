@@ -56,7 +56,7 @@ class AccessoryDiagnostic(private val activity: Activity) {
         }
         active = true
         val id = generation.incrementAndGet()
-        log("Fox Beacon accessory discovery test 0.7.3")
+        log("Fox Beacon accessory discovery test 0.7.4")
         log("Phone name: ${adapter.name ?: "(unknown)"}")
         log("Test service UUID: $testService (not a verified TIDRADIO protocol)")
         log("No PTT, audio, or radio programming payloads will be sent.")
