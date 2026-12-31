@@ -502,8 +502,11 @@ class TtsService {
       if (voiceJson != null && voiceJson.isNotEmpty) {
         await _applyVoice(voiceJson);
       } else if (Platform.isAndroid) {
-        // Explicitly reset after previewing or transmitting a selected voice.
-        await _tts.clearVoice();
+        // Reset to an installed offline default; the native plugin refuses
+        // network-only voices even if Android's default changes.
+        if (await _tts.clearVoice() != 1) {
+          throw StateError('No offline default voice is available.');
+        }
       }
       if (rate != null) await _tts.setSpeechRate(rate);
       if (pitch != null) await _tts.setPitch(pitch);

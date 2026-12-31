@@ -305,6 +305,11 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
         }
         when (call.method) {
             "speak" -> {
+                // Fox Beacon never sends speech text to a network-only voice.
+                if (!hasOfflineVoice()) {
+                    result.error("OfflineVoiceRequired", "Install or select an offline Android voice.", null)
+                    return
+                }
                 var text: String = call.argument("text")!!
                 val focus: Boolean = call.argument("focus")!!
                 if (pauseText == null) {
@@ -363,6 +368,10 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
             }
 
             "synthesizeToFile" -> {
+                if (!hasOfflineVoice()) {
+                    result.error("OfflineVoiceRequired", "Install or select an offline Android voice.", null)
+                    return
+                }
                 val text: String? = call.argument("text")
                 if (synth) {
                     result.success(0)
@@ -370,7 +379,10 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
                 }
                 val fileName: String? = call.argument("fileName")
                 val isFullPath: Boolean? = call.argument("isFullPath")
-                synthesizeToFile(text!!, fileName!!, isFullPath!!)
+                if (!synthesizeToFile(text!!, fileName!!, isFullPath!!)) {
+                    result.error("TtsError", "Offline speech synthesis could not start.", null)
+                    return
+                }
                 if (awaitSynthCompletion) {
                     synth = true
                     synthResult = result
@@ -533,10 +545,26 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
         }
     }
 
+    // Check at the native boundary as well as in Flutter's voice picker.
+    private fun isOfflineVoice(voice: Voice?): Boolean =
+        voice != null && !voice.isNetworkConnectionRequired &&
+            voice.features.none { it.contains("notinstalled", ignoreCase = true) }
+
+    private fun hasOfflineVoice(): Boolean = try {
+        val engine = tts
+        val active = engine?.voice
+        isOfflineVoice(active) && engine?.voices?.any {
+            it.name == active?.name && it.locale == active?.locale && isOfflineVoice(it)
+        } == true
+    } catch (e: Exception) {
+        false
+    }
+
     private fun setVoice(voice: HashMap<String?, String>, result: Result) {
         for (ttsVoice in tts!!.voices) {
             if (ttsVoice.name == voice["name"] && ttsVoice.locale
                     .toLanguageTag() == voice["locale"]
+                && isOfflineVoice(ttsVoice)
             ) {
                 result.success(if (tts!!.setVoice(ttsVoice) == TextToSpeech.SUCCESS) 1 else 0)
                 return
@@ -547,8 +575,20 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
     }
 
     private fun clearVoice(result: Result) {
-        tts!!.voice = tts!!.defaultVoice
-        result.success(1)
+        // Keep the system default if it is installed and offline. Otherwise
+        // choose an installed voice of the same locale or language, never online.
+        val engine = tts
+        val default = engine?.defaultVoice
+        val offline = engine?.voices?.filter { isOfflineVoice(it) }
+            ?.sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.name })
+            ?: emptyList()
+        val preferredLocale = default?.locale ?: Locale.getDefault()
+        val chosen = offline.firstOrNull { it.name == default?.name && it.locale == default?.locale }
+            ?: offline.firstOrNull { it.locale == preferredLocale }
+            ?: offline.firstOrNull { it.locale.language == preferredLocale.language }
+        val ok = chosen != null && engine?.setVoice(chosen) == TextToSpeech.SUCCESS &&
+            hasOfflineVoice()
+        result.success(if (ok) 1 else 0)
     }
 
     private fun setVolume(volume: Float, result: Result) {
@@ -575,6 +615,7 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
         val voices = ArrayList<HashMap<String, String>>()
         try {
             for (voice in tts!!.voices) {
+                if (!isOfflineVoice(voice)) continue
                 val voiceMap = HashMap<String, String>()
                 readVoiceProperties(voiceMap, voice)
                 voices.add(voiceMap)
@@ -733,7 +774,7 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
         }
     }
 
-    private fun synthesizeToFile(text: String, fileName: String, isFullPath: Boolean) {
+    private fun synthesizeToFile(text: String, fileName: String, isFullPath: Boolean): Boolean {
         val fullPath: String
         val uuid: String = UUID.randomUUID().toString()
         bundle!!.putString(
@@ -771,7 +812,9 @@ class FlutterTtsPlugin : MethodCallHandler, FlutterPlugin {
             Log.d(tag, "Successfully created file : $fullPath")
         } else {
             Log.d(tag, "Failed creating file : $fullPath")
+            closeParcelFileDescriptor(true)
         }
+        return result == TextToSpeech.SUCCESS
     }
 
     private fun invokeMethod(method: String, arguments: Any) {

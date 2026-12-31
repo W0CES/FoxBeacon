@@ -6,7 +6,7 @@ class FoxVoiceChoice {
   final String key, label;
   const FoxVoiceChoice(this.key, this.label);
 
-  /// An empty selection explicitly means System default. Migrate a selected
+  /// An empty selection means the offline default on Android. Migrate a selected
   /// legacy male/female profile only when the new key has never been saved.
   static String migrateSelection({
     String? selected,

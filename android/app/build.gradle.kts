@@ -5,8 +5,6 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    // Firebase Cloud Messaging (push notifications for APRS cloud messages).
-    // FoxTX bench build does not register with upstream Firebase.
 }
 
 val keystoreProperties = Properties()
@@ -35,8 +33,6 @@ android {
         applicationId = "org.foxbeacon.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Firebase Cloud Messaging (firebase_messaging) requires a minimum of
-        // API 23, so raise it above Flutter's default when needed.
         minSdk = maxOf(23, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -417,7 +417,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
     if (_selectedVoice.isEmpty) return null;
     if (!_installedVoices.any((v) => v.key == _selectedVoice)) {
       throw StateError(
-        'The saved voice is not available. Choose another installed voice or System default.',
+        'The saved voice is not available offline. Choose another installed voice or Offline default.',
       );
     }
     return _selectedVoice;
@@ -454,7 +454,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         return;
       if (pcm == null || pcm.isEmpty)
         throw StateError(
-          'Voice preview failed. Check Android text-to-speech settings.',
+          'Voice preview failed. Install or select an offline voice in Android text-to-speech settings.',
         );
       await _previewPlayer.play(
         BytesSource(FoxVoiceChoice.previewWav(FoxWaveform.levelVoice(pcm))),
@@ -993,7 +993,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
         if (!mounted || !_running || generation != _generation) return;
         if (pcm == null || pcm.isEmpty)
           throw StateError(
-            'Voice generation failed. Check Android text-to-speech settings or select CW.',
+            'Voice generation failed. Install or select an offline Android voice, or select CW.',
           );
         _voicePcm = pcm;
       }
@@ -1012,7 +1012,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
             if (!mounted || !_running || generation != _generation) return;
             if (pcm == null || pcm.isEmpty) {
               throw StateError(
-                'Voice acknowledgment generation failed. Check text-to-speech or disable voice acknowledgments.',
+                'Voice acknowledgment generation failed. Select an offline voice or disable voice acknowledgments.',
               );
             }
             _ackPcm[command] = FoxRemoteAck.preparePcm(pcm);
@@ -1692,7 +1692,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
               _section(
                 _FoxSettingsGroup.voice,
                 summary: _selectedVoice.isEmpty
-                    ? 'System default'
+                    ? 'Offline default'
                     : 'Custom installed voice',
                 children: [
                   Row(
@@ -1705,13 +1705,13 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                           initialValue: _selectedVoice,
                           isExpanded: true,
                           decoration: const InputDecoration(
-                            labelText: 'Installed voice',
+                            labelText: 'Installed offline voice',
                             border: OutlineInputBorder(),
                           ),
                           items: [
                             const DropdownMenuItem(
                               value: '',
-                              child: Text('System default'),
+                              child: Text('Offline default'),
                             ),
                             if (_selectedVoice.isNotEmpty &&
                                 !_installedVoices.any(

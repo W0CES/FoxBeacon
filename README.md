@@ -67,11 +67,11 @@ Pair the radio in Android Bluetooth settings, then select Find paired radios. Th
 
 **Planned radio and interface support** (not supported in the first release): VGC/VERO VR-N7600, Radioddity DB50-B / DB50-B Mini, TIDRADIO TD-H3 Plus and TD-H9, Kenwood TH-D75A, and analog/VOX, wired or USB audio interfaces such as the BTECH APRS-K1 and APRS-K1 PRO. No delivery dates are promised.
 
-For setup instructions and feedback, see [the getting started guide](ALPHA_TEST_GUIDE.md). See [release notes](RELEASE_NOTES_1.0.0.md) and [release signing](RELEASE_SIGNING.md).
+For setup instructions and feedback, see [the getting started guide](ALPHA_TEST_GUIDE.md). See [1.0.2 release notes](RELEASE_NOTES_1.0.2.md) and [release signing](RELEASE_SIGNING.md).
 
 ## Download and install
 
-Get the official signed Android APK from [GitHub Releases](https://github.com/W0CES/FoxBeacon/releases/latest). The first public version is 1.0.0 (build 40).
+Get the official signed Android APK from [GitHub Releases](https://github.com/W0CES/FoxBeacon/releases/latest). Version 1.0.2 (build 42) is the offline privacy update.
 
 ### Obtainium
 
@@ -89,7 +89,7 @@ Only public release-signed APKs are distributed here. If you previously installe
 - Selectable tone patterns, including random mix
 - CW and/or synthesized voice station identification and optional announcement
 - Adjustable transmit, standby, initial delay and shutdown timers
-- Local saved settings and voice preview
+- Local saved settings and offline voice preview; public releases from 1.0.2 do not require Internet, location or microphone permissions
 - Hunt status, countdown and stop control
 - Demo Mode: local audio and the same hunt controller, with isolated saved settings, simulated DTMF commands and no Bluetooth radio transmission commands. Analog audio is listed as planned, not yet supported.
 - Optional DTMF remote control with speech-rejection testing and voice acknowledgments; developer diagnostics are confined to in-house builds
