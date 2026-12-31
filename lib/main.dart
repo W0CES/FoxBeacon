@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'dialogs/fox_tx_dialog.dart';
 import 'dialogs/fox_experimental_screen.dart';
 import 'radio/radio_transport.dart';
+import 'radio/fox_release_policy.dart';
 import 'services/bluetooth_service.dart';
 import 'services/data_broker.dart';
 import 'services/data_broker_client.dart';
@@ -152,9 +153,13 @@ class _RadioHomeState extends State<RadioHome> {
       );
       if (!mounted) return;
       setState(() {
-        _devices.addAll(devices);
-        _status = devices.isEmpty
-            ? 'No compatible paired radios. Pair your radio, then scan again.'
+        _devices.addAll(
+          devices.where(
+            (d) => foxDeveloperTools || isFoxReleaseRadioName(d.name),
+          ),
+        );
+        _status = _devices.isEmpty
+            ? 'No supported paired radios found. Pair a UV-PRO or VR-N76 (using its factory Bluetooth name), then scan again.'
             : 'Choose your radio.';
       });
     } catch (e) {
@@ -165,6 +170,7 @@ class _RadioHomeState extends State<RadioHome> {
   }
 
   Future<void> _connect(DiscoveredDevice device) async {
+    if (!foxDeveloperTools && !isFoxReleaseRadioName(device.name)) return;
     setState(() {
       _busy = true;
       _status = 'Connecting to ${device.name}…';
@@ -234,7 +240,8 @@ class _RadioHomeState extends State<RadioHome> {
     showAboutDialog(
       context: context,
       applicationName: 'Fox Beacon',
-      applicationVersion: '${info.version} (build ${info.buildNumber})',
+      applicationVersion:
+          '${info.version} (build ${info.buildNumber})${foxDeveloperTools ? ' - In-house test' : ''}',
       applicationIcon: Image.asset(
         'assets/images/fox_beacon_icon.png',
         width: 52,
@@ -254,7 +261,11 @@ class _RadioHomeState extends State<RadioHome> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Alpha development build. BTECH UV-PRO is bench-tested. VERO/VGC VR-N76, VR-N7600 and Radioddity DB50-B are compatibility candidates using the same Bluetooth radio transport; Fox Beacon RF transmission has not yet been verified on these models. Other radio transports remain experimental. Demo Mode works without a radio.',
+          'Supported radios: BTECH UV-PRO and VGC/VERO VR-N76. Both have passed operator RF tests. Demo Mode works without a radio.',
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Future radio support: VR-N7600, Radioddity DB50-B, TIDRADIO TD-H3 Plus and TD-H9, Kenwood TH-D75A, and analog audio interfaces. These are not supported in this release.',
         ),
         const SizedBox(height: 12),
         Text('Radio direction finding and amateur radio transmitter hunting.'),
@@ -277,7 +288,7 @@ class _RadioHomeState extends State<RadioHome> {
   }
 
   Future<void> _showExperimental() async {
-    if (_busy || _demo) return;
+    if (!foxDeveloperTools || _busy || _demo) return;
     if (_id != null) {
       await _settingsKey.currentState?.openDiagnostics();
       return;
@@ -320,17 +331,18 @@ class _RadioHomeState extends State<RadioHome> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Experimental tools',
-            icon: const Icon(Icons.science_outlined),
-            onPressed:
-                !_busy &&
-                    !_demo &&
-                    (_id == null ||
-                        _settingsKey.currentState?.canOpenDiagnostics == true)
-                ? _showExperimental
-                : null,
-          ),
+          if (foxDeveloperTools)
+            IconButton(
+              tooltip: 'Experimental tools',
+              icon: const Icon(Icons.science_outlined),
+              onPressed:
+                  !_busy &&
+                      !_demo &&
+                      (_id == null ||
+                          _settingsKey.currentState?.canOpenDiagnostics == true)
+                  ? _showExperimental
+                  : null,
+            ),
           IconButton(
             tooltip: 'About',
             icon: const Icon(Icons.info_outline),
@@ -460,6 +472,11 @@ class _RadioHomeState extends State<RadioHome> {
                   ),
                   const SizedBox(height: 10),
                   Text(_status, textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Supported radios: BTECH UV-PRO and VGC/VERO VR-N76',
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 24),
                   FilledButton.icon(
                     onPressed: _busy ? null : _scan,
@@ -494,11 +511,9 @@ class _RadioHomeState extends State<RadioHome> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  const ListTile(
-                    enabled: false,
-                    leading: Icon(Icons.headphones),
-                    title: Text('Analog audio interface'),
-                    subtitle: Text('Planned - not yet available'),
+                  const Text(
+                    'More radios and analog audio interfaces are planned.',
+                    textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
                   Card(

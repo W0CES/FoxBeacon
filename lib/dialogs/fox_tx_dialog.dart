@@ -12,6 +12,7 @@ import '../widgets/fox_hunt_screen.dart';
 import '../widgets/fox_settings_section.dart';
 import 'fox_experimental_screen.dart';
 import '../radio/fox_waveform.dart';
+import '../radio/fox_release_policy.dart';
 import '../radio/fox_voice_profiles.dart';
 import '../radio/fox_timing_input.dart';
 import '../radio/fox_cycle_confirmation.dart';
@@ -1335,6 +1336,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
   );
 
   bool get canOpenDiagnostics =>
+      foxDeveloperTools &&
       !widget.demo &&
       !_loading &&
       !_running &&
@@ -1909,7 +1911,7 @@ class FoxTxDialogState extends State<FoxTxDialog> with WidgetsBindingObserver {
                 ],
               ],
             ),
-            if (!widget.standalone)
+            if (foxDeveloperTools && !widget.standalone)
               TextButton.icon(
                 onPressed: canOpenDiagnostics ? openDiagnostics : null,
                 icon: const Icon(Icons.science_outlined),

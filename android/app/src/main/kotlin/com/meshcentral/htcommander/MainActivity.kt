@@ -1,5 +1,6 @@
 package com.meshcentral.htcommander
 
+import android.content.pm.ApplicationInfo
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,28 +22,31 @@ class MainActivity : FlutterActivity() {
         speechToTextPlugin = AndroidSpeechToTextPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AndroidAutoBridge.attach(flutterEngine.dartExecutor.binaryMessenger)
 
-        val diagnostic = RadioDiagnosticAudio(this)
-        diagnosticAudio = diagnostic
-        radioDiagnosticChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.foxbeacon.app/radio_diagnostic")
-        radioDiagnosticChannel?.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "play" -> diagnostic.play(call.argument<String>("path"), call.argument<Boolean>("handsFree") == true, result)
-                else -> result.notImplemented()
-            }
-        }
-        val accessory = AccessoryDiagnostic(this)
-        accessoryDiagnostic = accessory
-        accessoryChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.foxbeacon.app/accessory_diagnostic")
-        accessoryChannel?.setMethodCallHandler { call, result ->
-            try {
+        // Never expose diagnostic native channels in non-debuggable APKs.
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            val diagnostic = RadioDiagnosticAudio(this)
+            diagnosticAudio = diagnostic
+            radioDiagnosticChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.foxbeacon.app/radio_diagnostic")
+            radioDiagnosticChannel?.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "start" -> { accessory.start(); result.success(accessory.status()) }
-                    "status" -> result.success(accessory.status())
-                    "discoverable" -> { accessory.discoverable(); result.success(accessory.status()) }
-                    "stop" -> { accessory.stop(); result.success(accessory.status()) }
+                    "play" -> diagnostic.play(call.argument<String>("path"), call.argument<Boolean>("handsFree") == true, result)
                     else -> result.notImplemented()
                 }
-            } catch (e: Exception) { result.error("ACCESSORY", e.message, null) }
+            }
+            val accessory = AccessoryDiagnostic(this)
+            accessoryDiagnostic = accessory
+            accessoryChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.foxbeacon.app/accessory_diagnostic")
+            accessoryChannel?.setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "start" -> { accessory.start(); result.success(accessory.status()) }
+                        "status" -> result.success(accessory.status())
+                        "discoverable" -> { accessory.discoverable(); result.success(accessory.status()) }
+                        "stop" -> { accessory.stop(); result.success(accessory.status()) }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) { result.error("ACCESSORY", e.message, null) }
+            }
         }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.foxbeacon.app/hunt")
         huntChannel = channel

@@ -144,3 +144,13 @@ The app remains an experimental Bluetooth-controller implementation. Android may
 - [ ] RX PCM, DTMF control and voice acknowledgments; repeat timing, screen-off and saved-settings checks.
 - [ ] For the VR-N7600 and DB50-B, check low-power settings, power supply, dummy-load rating and temperature during supervised repeated transmissions.
 - [ ] Record the exact radio model, firmware and phone/Android version; validate each model separately.
+
+## Public 1.0.0 release acceptance (build 40)
+
+- [ ] Verify exact APK release signer (not Android Debug), application ID and version; preserve private signing key.
+- [ ] Install exact signed APK on Android. Verify public startup/About lists only UV-PRO and VR-N76 as supported; other models are future support only.
+- [ ] Confirm supported paired models appear, unsupported model names do not, and no developer flask icon or experimental screen is available in public navigation.
+- [ ] Verify separate in-house debug build still has diagnostics and broader compatible picker; do not publish that APK.
+- [ ] On both UV-PRO and VR-N76, repeat RF tones, voice/CW ID, TX/standby timing, STOP, disconnect and screen-off operation using independent monitoring. Prior tests passed per owner; this is a fresh regression test.
+- [ ] Verify Demo Mode and DTMF remote control. Check saved settings, local confirmation and no unintended RF.
+- [ ] Review release notes and permissions; publish only after owner signs off.

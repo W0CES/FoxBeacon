@@ -9,7 +9,7 @@
 <p align="center">By W0CES &mdash; John Bowerman</p>
 
 <p align="center">
-  <a href="ALPHA_TEST_GUIDE.md">Alpha tester guide</a> &middot;
+  <a href="ALPHA_TEST_GUIDE.md">Getting started</a> &middot;
   <a href="#watch-fox-beacon-in-action">Watch demo</a> &middot;
   <a href="#screenshots">Screenshots</a> &middot;
   <a href="#features">Features</a> &middot;
@@ -30,7 +30,7 @@ See hunt setup, the beacon sounds and station identification, simulated transmit
 
 ## Screenshots
 
-Fox Beacon alpha interface (0.8.11-era layout). The callsign and announcement shown are example operator settings, not app defaults.
+Fox Beacon interface (illustrated using earlier test-build screenshots; the public build hides the developer flask icon). The callsign and announcement shown are example operator settings, not app defaults.
 
 <table>
   <tr>
@@ -53,22 +53,35 @@ Fox Beacon alpha interface (0.8.11-era layout). The callsign and announcement sh
 
 Select a screenshot to view it at full size.
 
-## Current development
+## First release — 1.0.0 (build 40)
 
-Version 0.8.13 (build 39) is a development build, not a public release. The BTECH UV-PRO has been successfully bench-tested with Fox Beacon. VERO/VGC VR-N76, VR-N7600 and Radioddity DB50-B are unverified compatibility candidates using the existing HTCommander Bluetooth transport. New radios need real-device RF keying and transmitted audio validation.
+Fox Beacon supports two radio models for normal hunts. Both have passed operator hardware tests for transmitted beacon audio, voice ID, STOP and radio disconnect. The project owner has reported successful operation of the signed 1.0.0 build.
 
-For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for setup, useful test cases and feedback instructions.
-
-| Radio / interface | Status |
+| Supported radio | Status |
 | --- | --- |
-| BTECH UV-PRO | Bench-tested with earlier Fox Beacon builds |
-| VERO/VGC VR-N76 | Existing Bluetooth Classic transport; expected compatible, awaiting Fox Beacon hardware tests |
-| VERO/VGC VR-N7600 (mobile) | Existing Bluetooth Classic transport; expected compatible, awaiting hardware tests. Manufacturer-rated 8/25/50 W; use suitable low power and duty cycle. |
-| Radioddity DB50-B / DB50-B Mini (mobile) | VR-N7600 platform; expected compatible, awaiting separate hardware tests. Manufacturer-rated 8/25/50 W. |
-| TIDRADIO TD-H3 Plus | Experimental Bluetooth diagnostics; no verified automatic RF audio and PTT |
-| TIDRADIO TD-H9 | Experimental discovery; transmit support unverified |
-| Kenwood TH-D75A | Planned investigation |
-| Analog audio / VOX, wired or USB audio interfaces (including BTECH APRS-K1 and APRS-K1 PRO) | Proposed; not yet validated |
+| BTECH UV-PRO | Operator RF-tested |
+| VGC/VERO VR-N76 | Operator RF-tested |
+
+Pair the radio in Android Bluetooth settings, then select Find paired radios. The public picker uses the supported model Bluetooth names along with the existing vendor service discovery; restore the factory Bluetooth name if a renamed radio does not appear.
+
+**Planned radio and interface support** (not supported in the first release): VGC/VERO VR-N7600, Radioddity DB50-B / DB50-B Mini, TIDRADIO TD-H3 Plus and TD-H9, Kenwood TH-D75A, and analog/VOX, wired or USB audio interfaces such as the BTECH APRS-K1 and APRS-K1 PRO. No delivery dates are promised.
+
+For setup instructions and feedback, see [the getting started guide](ALPHA_TEST_GUIDE.md). See [release notes](RELEASE_NOTES_1.0.0.md) and [release signing](RELEASE_SIGNING.md).
+
+## Download and install
+
+Get the official signed Android APK from [GitHub Releases](https://github.com/W0CES/FoxBeacon/releases/latest). The first public version is 1.0.0 (build 40).
+
+### Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) can track Fox Beacon releases and offer updates directly from this repository:
+
+1. Install Obtainium on your Android device.
+2. Choose **Add App**, and enter the source URL: `https://github.com/W0CES/FoxBeacon`.
+3. Select the public release APK and install it. Enable installation from that source if Android prompts you.
+4. Obtainium can check future GitHub releases for updates.
+
+Only public release-signed APKs are distributed here. If you previously installed a debug-signed test build, note your settings before uninstalling it and installing the public edition. Google Play distribution is planned.
 
 ## Features
 
@@ -78,20 +91,21 @@ For invited alpha testers, see [the alpha tester guide](ALPHA_TEST_GUIDE.md) for
 - Local saved settings and voice preview
 - Hunt status, countdown and stop control
 - Demo Mode: local audio and the same hunt controller, with isolated saved settings, simulated DTMF commands and no Bluetooth radio transmission commands. Analog audio is listed as planned, not yet supported.
-- Experimental Bluetooth diagnostics and receive-only DTMF keypad-tone test; standard keys and speech-rejection bench tested on UV-PRO
+- Optional DTMF remote control with speech-rejection testing and voice acknowledgments; developer diagnostics are confined to in-house builds
 - Automatic phone receive-monitor mute during hunts and DTMF testing, without changing Android volume or interrupting received PCM decoding
-- Collapsible settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Tap section headings or Collapse all / Expand all; collapsed cards show summaries. Layout choices are saved automatically and remembered separately for demo and radio operation. Radio setup confirmation and remote-start controls are outside the collapsible groups at the bottom of the scrolling settings, with Save/Test/Start fixed below; radio authorization is never remembered. Experimental tools are available separately via the flask icon in the app bar when idle.
+- Collapsible settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Tap section headings or Collapse all / Expand all; collapsed cards show summaries. Layout choices are saved automatically and remembered separately for demo and radio operation. Radio setup confirmation and remote-start controls are outside the collapsible groups at the bottom of the scrolling settings, with Save/Test/Start fixed below; radio authorization is never remembered. The experimental flask icon appears only in explicitly enabled in-house builds.
 
 ## Build
 
 Install Flutter and the Android SDK/toolchain. The existing development setup uses Flutter 3.47.9, JDK 17 and the Android SDK/NDK specified by the project. Check your installation with flutter doctor.
 
-From the repository root:
+From the repository root on Windows:
 
-    flutter pub get
-    flutter build apk --debug
+    build-foxbeacon-release.cmd
 
-On the existing Windows development machine, run build-foxbeacon.cmd to build an APK with its version in the filename. The script currently expects Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust that path for another installation. The versioned output is `FoxBeacon-<version>+<build>.apk` under `build/app/outputs/flutter-apk/`. This remains a debug-mode development build; only the filename is simplified.
+This requires the project owner's private signing key configured as described in [RELEASE_SIGNING.md](RELEASE_SIGNING.md). It builds in release mode with developer tools disabled. The versioned output is `FoxBeacon-<version>+<build>.apk` under `build/app/outputs/flutter-apk/`.
+
+For development only, run `build-foxbeacon.cmd` to produce `FoxBeacon-inhouse-<version>+<build>.apk` with debug signing and developer tools enabled. Both scripts expect Flutter at C:\src\flutter-3.47.9\bin\flutter.bat; adjust for another installation. The release script never falls back to debug signing.
 
 The internal Dart package name remains htcommander for source compatibility. Local package dependencies are in third_party/ and sherpa_stubs/.
 
@@ -115,7 +129,7 @@ Fox Beacon development: John Bowerman, W0CES.
 
 Based on [HTCommander](https://github.com/Ylianst/HTCommander), by Ylian Saint-Hilaire and contributors. The local upstream reference checkout is c225443e745a32ba865fd189820ff8967493219b. The original Apache-2.0 license is retained in LICENSE; third-party components retain their own license notices. See also NOTICE.md.
 
-## DTMF remote control (experimental)
+## DTMF remote control (optional)
 
 Disabled by default. Enter a 4–8 digit access code, confirm radio setup and either start a normal hunt or select Arm and wait for remote start. The app decodes radio RX audio during standby, initial delay and remote pause, not during transmit or a one-cycle test.
 

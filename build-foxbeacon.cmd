@@ -14,8 +14,8 @@ if not defined FOX_VERSION (
   popd
   exit /b 1
 )
-echo Building Fox Beacon %FOX_VERSION% ...
-call "%FLUTTER%" build apk --debug
+echo Building Fox Beacon in-house test %FOX_VERSION% ...
+call "%FLUTTER%" build apk --debug --dart-define=FOX_DEVELOPER_TOOLS=true
 if errorlevel 1 (
   echo ERROR: Build failed. No versioned APK was created.
   popd
@@ -27,7 +27,7 @@ if not exist "%OUT%\app-debug.apk" (
   popd
   exit /b 1
 )
-set "FOXNAM=FoxBeacon-%FOX_VERSION%.apk"
+set "FOXNAM=FoxBeacon-inhouse-%FOX_VERSION%.apk"
 copy /y "%OUT%\app-debug.apk" "%OUT%\%FOXNAM%" >nul
 if errorlevel 1 (
   echo ERROR: Could not copy the APK to the versioned filename.
