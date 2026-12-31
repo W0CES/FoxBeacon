@@ -14,7 +14,8 @@
   <a href="#screenshots">Screenshots</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#build">Build</a> &middot;
-  <a href="FOX_BEACON_BETA_CHECKLIST.md">Test checklist</a>
+  <a href="FOX_BEACON_BETA_CHECKLIST.md">Test checklist</a> &middot;
+  <a href="#support-and-feedback">Support</a>
 </p>
 
 Fox Beacon turns an Android device and a compatible amateur radio into a configurable transmitter for fox hunts (amateur radio direction finding). It cycles selectable audible beacon patterns and station identification with configurable transmit and standby intervals. No radio? Try Demo Mode to explore the app without RF transmission.
@@ -94,6 +95,12 @@ Only public release-signed APKs are distributed here. If you previously installe
 - Optional DTMF remote control with speech-rejection testing and voice acknowledgments; developer diagnostics are confined to in-house builds
 - Automatic phone receive-monitor mute during hunts and DTMF testing, without changing Android volume or interrupting received PCM decoding
 - Collapsible settings: station ID and sound, timers, message, voice, DTMF remote control, and hunt setup. Tap section headings or Collapse all / Expand all; collapsed cards show summaries. Layout choices are saved automatically and remembered separately for demo and radio operation. Radio setup confirmation and remote-start controls are outside the collapsible groups at the bottom of the scrolling settings, with Save/Test/Start fixed below; radio authorization is never remembered. The experimental flask icon appears only in explicitly enabled in-house builds.
+
+## Support and feedback
+
+For help, compatibility questions, suggestions or private bug reports, email [foxbeacon@mackayz.com](mailto:foxbeacon@mackayz.com). For public bug reports and feature requests, use [GitHub Issues](https://github.com/W0CES/FoxBeacon/issues).
+
+Please include the app version, Android version, phone model and radio model when reporting a problem. Do not share your DTMF access code or other private information in public reports.
 
 ## Build
 

@@ -57,6 +57,6 @@ Did STOP and radio disconnect behave correctly?
 Other feedback / suggestions:
 ```
 
-Send the report to the project creator or open an issue in the Fox Beacon GitHub repository: https://github.com/W0CES/FoxBeacon
+Send the report to [foxbeacon@mackayz.com](mailto:foxbeacon@mackayz.com) for private support, or open a public issue in the [Fox Beacon GitHub repository](https://github.com/W0CES/FoxBeacon/issues).
 
 If you observe unintended RF transmission or loss of control, stop testing, turn off the radio if needed, and report the incident. Operation is not a guarantee of unattended reliability.
