@@ -13,6 +13,7 @@ import 'services/bluetooth_service.dart';
 import 'services/data_broker.dart';
 import 'services/data_broker_client.dart';
 import 'widgets/fox_license_notice.dart';
+import 'widgets/fox_privacy_policy.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -259,6 +260,8 @@ class _RadioHomeState extends State<RadioHome> {
           'Project creator: John Bowerman (W0CES)',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        const SizedBox(height: 8),
+        const FoxPrivacyPolicyButton(),
         const SizedBox(height: 12),
         const Text(
           'Supported radios: BTECH UV-PRO and VGC/VERO VR-N76. Both have passed operator RF tests. Demo Mode works without a radio.',

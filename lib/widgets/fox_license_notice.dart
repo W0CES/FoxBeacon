@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fox_privacy_policy.dart';
 
 /// The acknowledgment is informational, not a license verification. Use a
 /// versioned key so future substantive notice changes can be shown again.
@@ -78,6 +79,8 @@ class FoxLicenseGate extends StatelessWidget {
                 const Icon(Icons.gavel, size: 44, color: Colors.orangeAccent),
                 const SizedBox(height: 16),
                 const FoxLicenseNotice(),
+                const SizedBox(height: 12),
+                const FoxPrivacyPolicyButton(),
               ],
             ),
           ),

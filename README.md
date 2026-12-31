@@ -102,6 +102,8 @@ For help, compatibility questions, suggestions or private bug reports, email [fo
 
 Please include the app version, Android version, phone model and radio model when reporting a problem. Do not share your DTMF access code or other private information in public reports.
 
+See the [Fox Beacon privacy policy](PRIVACY.md).
+
 ## Build
 
 Install Flutter and the Android SDK/toolchain. The existing development setup uses Flutter 3.47.9, JDK 17 and the Android SDK/NDK specified by the project. Check your installation with flutter doctor.
